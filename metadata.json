@@ -1,0 +1,6 @@
+{
+  "name": "روابطي | My Links",
+  "description": "كل تطبيقاتي وروابطي في مكان واحد — منصة عربية حديثة تجمع التطبيقات التعليمية والألعاب والاختبارات وتطبيقات الأطفال والمشاريع والروابط الشخصية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

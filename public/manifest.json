@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "روابطي | جميع تطبيقاتي وروابطي في مكان واحد",
+  "short_name": "روابطي",
+  "description": "كل تطبيقاتي وروابطي في مكان واحد — منصة عربية حديثة تجمع التطبيقات التعليمية والألعاب والاختبارات وتطبيقات الأطفال والمشاريع والروابط الشخصية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

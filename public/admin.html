@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0F172A" />
+    <title>لوحة إدارة روابطي | My Links Admin</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <div id="loading-screen" class="screen-center">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>جاري التحقق من الجلسة...</p>
+    </div>
+
+    <section id="login-screen" class="screen-center hidden" aria-label="تسجيل الدخول">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="brand-mark" aria-hidden="true">ر</div>
+          <div>
+            <h1>لوحة إدارة روابطي</h1>
+            <p id="auth-subtitle">دخول محمي بكلمة مرور</p>
+          </div>
+        </div>
+
+        <div id="setup-notice" class="notice notice-warn hidden">
+          لم يتم ضبط متغير البيئة <code dir="ltr">ADMIN_PASSWORD</code> بعد. يمكنك تعيين كلمة مرور
+          الإدارة لمرة واحدة الآن، أو ضبطها من إعدادات Netlify.
+        </div>
+
+        <form id="auth-form" autocomplete="off" novalidate>
+          <div class="field">
+            <label for="auth-password" id="auth-password-label">كلمة المرور الإدارية</label>
+            <div class="password-wrap">
+              <input
+                id="auth-password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="••••••••"
+                required
+              />
+              <button type="button" id="toggle-password" class="btn-icon" aria-label="إظهار كلمة المرور">
+                إظهار
+              </button>
+            </div>
+          </div>
+
+          <div class="field hidden" id="confirm-field">
+            <label for="auth-confirm">تأكيد كلمة المرور</label>
+            <input
+              id="auth-confirm"
+              type="password"
+              autocomplete="new-password"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <div id="auth-error" class="notice notice-error hidden" role="alert"></div>
+
+          <button type="submit" id="auth-submit" class="btn btn-primary btn-block">
+            دخول إلى لوحة التحكم
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          <a href="/" class="link-back">العودة إلى موقع روابطي ←</a>
+        </div>
+      </div>
+    </section>
+
+    <div id="dashboard-screen" class="hidden">
+      <header class="topbar">
+        <div class="container topbar-inner">
+          <div class="topbar-brand">
+            <div class="brand-mark brand-mark-sm" aria-hidden="true">ر</div>
+            <div>
+              <strong>إدارة روابطي</strong>
+              <span class="topbar-sub">تحديث فوري عبر Netlify Blobs</span>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <a href="/" class="btn btn-ghost">عرض الموقع</a>
+            <button type="button" id="logout-btn" class="btn btn-danger-soft">تسجيل خروج</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container main-content">
+        <div id="seed-banner" class="notice notice-warn banner-row hidden">
+          <div>
+            <strong>المخزن المشترك غير مهيأ بعد.</strong>
+            <span>
+              الموقع يعرض حالياً محتوى <code dir="ltr">links.js</code>. استورد جميع الأقسام والتطبيقات
+              والروابط أولاً قبل الإضافة حتى تبقى ظاهرة للزوار.
+            </span>
+          </div>
+          <button type="button" id="seed-btn" class="btn btn-amber">استيراد من links.js</button>
+        </div>
+
+        <section class="stats-grid" aria-label="ملخص البيانات">
+          <div class="stat-card">
+            <span class="stat-label">إجمالي التطبيقات</span>
+            <strong id="stat-apps">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">منشور للزوار</span>
+            <strong id="stat-published" class="text-emerald">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">مخفي</span>
+            <strong id="stat-hidden">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">الأقسام</span>
+            <strong id="stat-categories" class="text-violet">0</strong>
+          </div>
+        </section>
+
+        <div class="tabs-bar" role="tablist" aria-label="أقسام الإدارة">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="apps">
+            التطبيقات والروابط
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="categories">
+            الأقسام
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="socials">
+            الروابط الشخصية
+          </button>
+        </div>
+
+        <!-- TAB 1: APPS -->
+        <section id="tab-apps" class="tab-panel">
+          <div class="toolbar">
+            <div class="filter-group">
+              <button type="button" class="filter-btn active" data-app-filter="all">الكل</button>
+              <button type="button" class="filter-btn" data-app-filter="published">منشور</button>
+              <button type="button" class="filter-btn" data-app-filter="hidden">مخفي</button>
+              <button type="button" class="filter-btn" data-app-filter="featured">مميز</button>
+            </div>
+            <div class="toolbar-right">
+              <input
+                type="search"
+                id="apps-search"
+                class="search-input"
+                placeholder="ابحث عن تطبيق أو رابط..."
+              />
+              <button type="button" id="add-app-btn" class="btn btn-emerald">+ إضافة تطبيق جديد</button>
+            </div>
+          </div>
+
+          <div id="apps-list" class="items-list"></div>
+        </section>
+
+        <!-- TAB 2: CATEGORIES -->
+        <section id="tab-categories" class="tab-panel hidden">
+          <div class="toolbar">
+            <p class="toolbar-note">أضف أقساماً جديدة، عدّل الأسماء والأوصاف، أو رتّب ظهورها في الموقع العام.</p>
+            <button type="button" id="add-category-btn" class="btn btn-emerald">+ إضافة قسم جديد</button>
+          </div>
+
+          <div id="categories-list" class="items-list"></div>
+        </section>
+
+        <!-- TAB 3: SOCIAL LINKS -->
+        <section id="tab-socials" class="tab-panel hidden">
+          <div class="toolbar">
+            <p class="toolbar-note">أدر روابط التواصل الشخصي والبريد الإلكتروني التي تظهر في القسم الأخير.</p>
+            <button type="button" id="add-social-btn" class="btn btn-emerald">+ إضافة رابط شخصي</button>
+          </div>
+
+          <div id="socials-list" class="items-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- APP MODAL -->
+    <div id="app-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="app-modal-title">إضافة تطبيق جديد</h2>
+          <button type="button" class="btn-close" data-close-modal="app-modal" aria-label="إغلاق">×</button>
+        </div>
+        <form id="app-form" class="modal-body" novalidate>
+          <input type="hidden" id="app-id" />
+          <div class="form-row">
+            <div class="field">
+              <label for="app-name-ar">اسم التطبيق *</label>
+              <input id="app-name-ar" type="text" required placeholder="مثال: تحدي جدول الضرب" />
+            </div>
+            <div class="field">
+              <label for="app-name-en">الاسم الإنجليزي (اختياري)</label>
+              <input id="app-name-en" type="text" dir="ltr" placeholder="Math Lab" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="app-desc-ar">وصف التطبيق *</label>
+            <textarea id="app-desc-ar" rows="3" required placeholder="وصف مختصر يوضح فائدة التطبيق..."></textarea>
+          </div>
+
+          <div class="field">
+            <label for="app-desc-en">الوصف الإنجليزي (اختياري)</label>
+            <textarea id="app-desc-en" rows="2" dir="ltr" placeholder="Short English description..."></textarea>
+          </div>
+
+          <div class="field">
+            <label for="app-url">رابط التطبيق (HTTPS فقط) *</label>
+            <input id="app-url" type="url" dir="ltr" required placeholder="https://example.netlify.app" />
+          </div>
+
+          <div class="field">
+            <label for="app-image">رابط صورة التطبيق (اختياري)</label>
+            <input id="app-image" type="text" dir="ltr" placeholder="https://example.com/icon.png" />
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="app-category">القسم *</label>
+              <select id="app-category"></select>
+            </div>
+            <div class="field">
+              <label for="app-icon">الأيقونة</label>
+              <select id="app-icon"></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="app-status">الحالة</label>
+              <select id="app-status">
+                <option value="published">منشور (ظاهر للزوار)</option>
+                <option value="hidden">مخفي</option>
+              </select>
+            </div>
+            <div class="field checkbox-field">
+              <label class="checkbox-label" for="app-featured">
+                <input id="app-featured" type="checkbox" />
+                <span>إظهار في قسم التطبيقات المميزة</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="app-form-error" class="notice notice-error hidden" role="alert"></div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close-modal="app-modal">إلغاء</button>
+            <button type="submit" id="app-save-btn" class="btn btn-primary">حفظ ونشر</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- CATEGORY MODAL -->
+    <div id="category-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="category-modal-title">إضافة قسم جديد</h2>
+          <button type="button" class="btn-close" data-close-modal="category-modal" aria-label="إغلاق">×</button>
+        </div>
+        <form id="category-form" class="modal-body" novalidate>
+          <input type="hidden" id="cat-id" />
+          <div class="form-row">
+            <div class="field">
+              <label for="cat-title-ar">اسم القسم *</label>
+              <input id="cat-title-ar" type="text" required placeholder="مثال: أدوات المعلمين" />
+            </div>
+            <div class="field">
+              <label for="cat-title-en">الاسم الإنجليزي (اختياري)</label>
+              <input id="cat-title-en" type="text" dir="ltr" placeholder="Teacher Tools" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="cat-short-ar">اسم مختصر لأزرار التصفية</label>
+              <input id="cat-short-ar" type="text" placeholder="مثال: المعلمون" />
+            </div>
+            <div class="field">
+              <label for="cat-accent">لون القسم</label>
+              <select id="cat-accent">
+                <option value="violet">بنفسجي</option>
+                <option value="navy">كحلي</option>
+                <option value="emerald">زمردي</option>
+                <option value="indigo">نيلي</option>
+                <option value="slate">رمادي داكن</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cat-desc-ar">وصف القسم</label>
+            <textarea id="cat-desc-ar" rows="2" placeholder="وصف مختصر يظهر أعلى القسم..."></textarea>
+          </div>
+
+          <div id="cat-form-error" class="notice notice-error hidden" role="alert"></div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close-modal="category-modal">إلغاء</button>
+            <button type="submit" id="cat-save-btn" class="btn btn-primary">حفظ القسم</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- SOCIAL MODAL -->
+    <div id="social-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="social-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="social-modal-title">إضافة رابط شخصي</h2>
+          <button type="button" class="btn-close" data-close-modal="social-modal" aria-label="إغلاق">×</button>
+        </div>
+        <form id="social-form" class="modal-body" novalidate>
+          <input type="hidden" id="social-id" />
+          <div class="form-row">
+            <div class="field">
+              <label for="social-name-ar">اسم المنصة *</label>
+              <input id="social-name-ar" type="text" required placeholder="مثال: YouTube" />
+            </div>
+            <div class="field">
+              <label for="social-handle">المعرّف أو العنوان</label>
+              <input id="social-handle" type="text" dir="ltr" placeholder="@username" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="social-url">الرابط (HTTPS أو mailto:) *</label>
+            <input id="social-url" type="text" dir="ltr" required placeholder="https://youtube.com/@username" />
+          </div>
+
+          <div class="field">
+            <label for="social-desc-ar">وصف مختصر</label>
+            <textarea id="social-desc-ar" rows="2" placeholder="ما الذي يجده الزائر في هذا الحساب؟"></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="social-icon">الأيقونة</label>
+              <select id="social-icon"></select>
+            </div>
+            <div class="field">
+              <label for="social-status">الحالة</label>
+              <select id="social-status">
+                <option value="published">منشور</option>
+                <option value="hidden">مخفي</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="checkbox-label">
+            <input id="social-is-email" type="checkbox" />
+            <span>هذا الرابط هو عنوان بريد إلكتروني</span>
+          </label>
+
+          <div id="social-form-error" class="notice notice-error hidden" role="alert"></div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close-modal="social-modal">إلغاء</button>
+            <button type="submit" id="social-save-btn" class="btn btn-primary">حفظ الرابط</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- CONFIRM DELETE MODAL -->
+    <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <h2 id="confirm-title">تأكيد الحذف</h2>
+          <button type="button" class="btn-close" data-close-modal="confirm-modal" aria-label="إغلاق">×</button>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-message" class="confirm-text"></p>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close-modal="confirm-modal">إلغاء</button>
+            <button type="button" id="confirm-yes-btn" class="btn btn-danger">تأكيد الحذف</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="/links.js"></script>
+    <script src="/admin.js"></script>
+  </body>
+</html>

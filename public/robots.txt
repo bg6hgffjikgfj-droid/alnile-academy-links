@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# استبدل الرابط التالي بنطاقك النهائي عند النشر
+Sitemap: /sitemap.xml

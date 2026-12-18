@@ -1,11 +1,36 @@
-<div align="center">
+# روابطي | My Links
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**كل تطبيقاتي وروابطي في مكان واحد.**
 
-  <h1>Built with AI Studio</h2>
+منصة عربية سريعة وقابلة للتثبيت كتطبيق (PWA) تجمع التطبيقات التعليمية والألعاب والاختبارات وتطبيقات الأطفال والمواقع والمشاريع والروابط الشخصية والتواصل، مع **لوحة تحكم سرية عربية بالكامل على `/admin`** متصلة مباشرة بـ **Netlify Blobs (`rawabeti-data`)** و**Netlify Functions** لتحديث التطبيقات والأقسام وروابط التواصل فوراً لجميع الزوار دون إعادة نشر الموقع.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## إعداد متغيرات البيئة في Netlify
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+1. افتح لوحة مشروعك في Netlify ثم انتقل إلى:
+   **Site configuration → Environment variables**
+2. أضف المتغيّرَين التاليَين (بدون علامات اقتباس):
+   - **`ADMIN_PASSWORD`** — كلمة المرور الإدارية السرية التي ستستخدمها للدخول إلى `/admin`.
+   - **`SESSION_SECRET`** — سلسلة سرية عشوائية طويلة (32 حرفاً فأكثر) لتوقيع ملفات تعريف الجلسة (`HttpOnly Cookie`).
+3. أعد نشر الموقع مرة واحدة بعد إضافة المتغيرات.
+4. افتح لوحة التحكم من هاتفك أو حاسوبك عبر:
+   `https://your-site.netlify.app/admin`
 
-</div>
+> في حال عدم ضبط `ADMIN_PASSWORD` عند أول تشغيل، تعرض `/admin` نموذجاً لمرة واحدة لإنشاء كلمة المرور الإدارية وتُحفظ مشفّرة (`scrypt`) داخل مخزن `rawabeti-data` ثم يُقفل نموذج الإعداد تلقائياً.
+
+## ملفات لوحة التحكم والوظائف الخلفية
+
+- `public/admin.html` — واجهة لوحة التحكم العربية (`RTL`) على `/admin`.
+- `public/admin.css` — تصميم متجاوب للهاتف والكمبيوتر بأزرار كبيرة وألوان روابطي.
+- `public/admin.js` — إدارة التطبيقات، الأقسام الديناميكية، والروابط الشخصية بأمان عبر Cookies (`HttpOnly`).
+- `netlify/lib/storage.mjs` — القراءة والحفظ والتحقق داخل مخزن Netlify Blobs (`rawabeti-data`).
+- `netlify/lib/auth.mjs` — المصادقة الآمنة، Cookies الجلسة، حماية CSRF، والحماية من محاولات الدخول المتكررة.
+- `netlify/functions/public-links.mjs` — جلب الأقسام والتطبيقات والروابط المنشورة للزوار (`/api/public-links`).
+- `netlify/functions/admin-login.mjs` — تسجيل الدخول والإعداد الأول وحالة الجلسة (`/api/admin-login`).
+- `netlify/functions/admin-logout.mjs` — تسجيل الخروج ومسح Cookie الجلسة (`/api/admin-logout`).
+- `netlify/functions/admin-manage-links.mjs` — إضافة وتعديل وحذف وإخفاء/إظهار وترتيب الأقسام والتطبيقات والروابط (`/api/admin-manage-links`).
+- `netlify.toml` و `public/_redirects` — إعدادات التوجيه وعدم التخزين المؤقت لمسارات الإدارة والبيانات الحية.
+- `server.ts` — خادم محلي للمعاينة الفورية يحاكي نفس مسارات Netlify Functions.
+
+## العمل دون خادم أو عند انقطاع الاتصال
+
+في حال تشغيل الموقع دون خادم أو على استضافة ملفات ثابتة فقط مثل GitHub Pages، يعمل الموقع تلقائياً بالاعتماد على `public/links.js`.
