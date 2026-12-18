@@ -21,6 +21,7 @@ import {
 } from './netlify/lib/auth.mjs';
 import {
   DEFAULT_CATEGORIES,
+  isDummyExampleUrl,
   sanitizeSeedId,
   sortByOrder,
   validateAndNormalizeApp,
@@ -297,6 +298,9 @@ async function startServer() {
       const apps: Record<string, unknown>[] = [];
       const seenAppIds = new Set<string>();
       for (let i = 0; i < rawApps.length; i++) {
+        if (isDummyExampleUrl(rawApps[i]?.url) || isDummyExampleUrl(rawApps[i]?.displayUrl)) {
+          continue;
+        }
         const result = validateAndNormalizeApp(rawApps[i], null, i, finalCats);
         if (result.app) {
           let safeId = sanitizeSeedId(rawApps[i]?.id, String(result.app.id));
@@ -310,6 +314,9 @@ async function startServer() {
       const socials: Record<string, unknown>[] = [];
       const seenSocialIds = new Set<string>();
       for (let i = 0; i < rawSocials.length; i++) {
+        if (isDummyExampleUrl(rawSocials[i]?.url) || isDummyExampleUrl(rawSocials[i]?.handle)) {
+          continue;
+        }
         const result = validateAndNormalizeSocial(rawSocials[i], null, i);
         if (result.social) {
           let safeId = sanitizeSeedId(rawSocials[i]?.id, String(result.social.id));

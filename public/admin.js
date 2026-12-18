@@ -20,11 +20,9 @@
   ];
 
   var SOCIAL_ICON_OPTIONS = [
-    ['github', 'GitHub'],
-    ['at-sign', 'منصة X'],
-    ['youtube', 'YouTube'],
-    ['briefcase', 'LinkedIn'],
-    ['send', 'Telegram'],
+    ['layers', 'رابط'],
+    ['layout', 'صفحة'],
+    ['bookmark', 'حساب'],
     ['mail', 'بريد إلكتروني'],
   ];
 
@@ -161,11 +159,27 @@
     openModal('confirm-modal');
   }
 
+  function isDummyUrl(raw) {
+    if (typeof raw !== 'string') return false;
+    var s = raw.trim().toLowerCase();
+    return (
+      s.indexOf('example.com') !== -1 ||
+      s.indexOf('@username') !== -1 ||
+      s.indexOf('in/username') !== -1 ||
+      /\/username(?:[/?#]|$)/.test(s) ||
+      /\/@username(?:[/?#]|$)/.test(s)
+    );
+  }
+
   function applyCatalogResponse(data) {
     state.initialized = Boolean(data.initialized);
     state.categories = Array.isArray(data.categories) ? data.categories : [];
-    state.apps = Array.isArray(data.apps) ? data.apps : [];
-    state.socials = Array.isArray(data.socials) ? data.socials : [];
+    state.apps = (Array.isArray(data.apps) ? data.apps : []).filter(function (a) {
+      return a && !isDummyUrl(a.url) && !isDummyUrl(a.displayUrl);
+    });
+    state.socials = (Array.isArray(data.socials) ? data.socials : []).filter(function (s) {
+      return s && !isDummyUrl(s.url) && !isDummyUrl(s.handle);
+    });
     renderAll();
   }
 
@@ -197,7 +211,11 @@
     $('stat-published').textContent = String(publishedCount);
     $('stat-hidden').textContent = String(state.apps.length - publishedCount);
     $('stat-categories').textContent = String(state.categories.length);
-    $('seed-banner').classList.toggle('hidden', state.initialized);
+    var rawData = window.RAWABETI_DATA || {};
+    var hasSeedItems =
+      (Array.isArray(rawData.apps) && rawData.apps.length > 0) ||
+      (Array.isArray(rawData.socials) && rawData.socials.length > 0);
+    $('seed-banner').classList.toggle('hidden', state.initialized || !hasSeedItems);
   }
 
   function getCategoryTitle(catId) {
@@ -252,8 +270,8 @@
           'div',
           'empty-card',
           state.apps.length === 0
-            ? 'لا توجد تطبيقات محفوظة بعد. اضغط "استيراد من links.js" بالأعلى أو أضف تطبيقاً جديداً.'
-            : 'لا توجد تطبيقات مطابقة للبحث أو التصفية.'
+            ? 'لا توجد روابط بعد. اضغط "+ إضافة رابط جديد" لإضافة تطبيق أو إعلان.'
+            : 'لا توجد روابط مطابقة للبحث أو التصفية.'
         )
       );
       return;
@@ -433,7 +451,7 @@
         el(
           'div',
           'empty-card',
-          'لا توجد روابط شخصية محفوظة في المخزن المشترك بعد. استورد بيانات links.js أو أضف رابطاً جديداً.'
+          'لا توجد روابط شخصية بعد.'
         )
       );
       return;
@@ -528,9 +546,17 @@
     var appCats = state.categories.filter(function (c) {
       return c.kind !== 'social' && c.id !== 'social';
     });
+    if (appCats.length === 0) {
+      appCats = [
+        { id: 'apps', title: { ar: 'تطبيقاتي' } },
+        { id: 'ads', title: { ar: 'إعلاناتي' } },
+      ];
+    }
     populateSelect(
       $('app-category'),
       appCats.map(function (c) {
+        if (c.id === 'apps') return [c.id, 'تطبيق (يظهر في قسم تطبيقاتي)'];
+        if (c.id === 'ads') return [c.id, 'إعلان (يظهر في قسم إعلاناتي)'];
         return [c.id, (c.title && c.title.ar) || c.id];
       })
     );
@@ -538,9 +564,9 @@
   }
 
   function openAppModal(item) {
-    populateAppCategoriesSelect(item ? item.category : undefined);
+    populateAppCategoriesSelect(item ? item.category : 'apps');
     $('app-form-error').classList.add('hidden');
-    $('app-modal-title').textContent = item ? 'تعديل التطبيق' : 'إضافة تطبيق جديد';
+    $('app-modal-title').textContent = item ? 'تعديل الرابط' : 'إضافة رابط جديد';
     $('app-id').value = item ? item.id : '';
     $('app-name-ar').value = item && item.name ? item.name.ar : '';
     $('app-name-en').value = item && item.name && item.name.en !== item.name.ar ? item.name.en : '';
@@ -575,7 +601,7 @@
     $('social-handle').value = item ? item.handle || '' : '';
     $('social-url').value = item ? item.url || '' : '';
     $('social-desc-ar').value = item && item.description ? item.description.ar : '';
-    $('social-icon').value = item && item.icon ? item.icon : 'at-sign';
+    $('social-icon').value = item && item.icon ? item.icon : 'mail';
     $('social-status').value = item && item.status === 'hidden' ? 'hidden' : 'published';
     $('social-is-email').checked = Boolean(item && item.isEmail);
     openModal('social-modal');

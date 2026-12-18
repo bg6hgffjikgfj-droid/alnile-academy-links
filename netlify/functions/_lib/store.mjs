@@ -187,7 +187,16 @@ export async function readAppsFromBlobs() {
   const store = getRawabetiStore();
   const data = await store.get(APPS_KEY, { type: 'json' });
   if (!Array.isArray(data)) return null;
-  return sortApps(data);
+  const cleaned = data.filter((item) => {
+    if (!item || typeof item.url !== 'string') return false;
+    try {
+      const h = new URL(item.url.trim()).hostname.toLowerCase();
+      return h !== 'example.com' && h !== 'www.example.com';
+    } catch {
+      return false;
+    }
+  });
+  return sortApps(cleaned);
 }
 
 export async function writeAppsToBlobs(apps) {

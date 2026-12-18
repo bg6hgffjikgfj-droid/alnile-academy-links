@@ -38,69 +38,30 @@ export const VALID_ICONS = [
 
 export const DEFAULT_CATEGORIES = [
   {
-    id: 'educational',
+    id: 'apps',
     orderLabel: { ar: 'أولاً', en: '01' },
-    title: { ar: 'التطبيقات التعليمية', en: 'Educational Apps' },
-    shortTitle: { ar: 'التعليمية', en: 'Education' },
+    title: { ar: 'تطبيقاتي', en: 'My Apps' },
+    shortTitle: { ar: 'تطبيقاتي', en: 'My Apps' },
     description: {
-      ar: 'أدوات وتطبيقات تفاعلية مصممة لتبسيط المفاهيم الدراسية ودعم التعلم الذاتي للطلاب والمعلمين.',
-      en: 'Interactive tools designed to simplify school concepts and support self-paced learning.',
+      ar: 'روابط تطبيقاتي الحقيقية ومشاريعي المباشرة في مكان واحد.',
+      en: 'Direct links to my real apps and live projects in one place.',
     },
     accent: 'violet',
     kind: 'apps',
     order: 0,
   },
   {
-    id: 'games',
+    id: 'ads',
     orderLabel: { ar: 'ثانياً', en: '02' },
-    title: { ar: 'الألعاب والاختبارات', en: 'Games & Quizzes' },
-    shortTitle: { ar: 'الألعاب والاختبارات', en: 'Games' },
+    title: { ar: 'إعلاناتي', en: 'My Ads' },
+    shortTitle: { ar: 'إعلاناتي', en: 'My Ads' },
     description: {
-      ar: 'اختبارات معرفية وألعاب تفكير خفيفة تنشّط الذاكرة والتركيز وتعمل مباشرة من المتصفح.',
-      en: 'Lightweight trivia quizzes and thinking games that boost focus and run directly in the browser.',
-    },
-    accent: 'navy',
-    kind: 'apps',
-    order: 1,
-  },
-  {
-    id: 'kids',
-    orderLabel: { ar: 'ثالثاً', en: '03' },
-    title: { ar: 'تطبيقات الأطفال والتلوين', en: 'Kids & Coloring Apps' },
-    shortTitle: { ar: 'الأطفال والتلوين', en: 'Kids' },
-    description: {
-      ar: 'مساحات إبداعية آمنة وبسيطة تساعد الصغار على تعلم الحروف والألوان والرسم باللمس.',
-      en: 'Safe, simple creative spaces helping young learners explore letters, colors, and touch drawing.',
+      ar: 'روابط إعلاناتي والعروض المنشورة حالياً.',
+      en: 'Links to my current ads and featured promotions.',
     },
     accent: 'emerald',
     kind: 'apps',
-    order: 2,
-  },
-  {
-    id: 'websites',
-    orderLabel: { ar: 'رابعاً', en: '04' },
-    title: { ar: 'المواقع والمشاريع', en: 'Websites & Projects' },
-    shortTitle: { ar: 'المشاريع', en: 'Projects' },
-    description: {
-      ar: 'مواقع ويب وأدوات متصفح يومية مبنية لتكون سريعة، سهلة الاستخدام، وخالية من التعقيد.',
-      en: 'Everyday web utilities and websites built to be fast, practical, and clutter-free.',
-    },
-    accent: 'indigo',
-    kind: 'apps',
-    order: 3,
-  },
-  {
-    id: 'social',
-    orderLabel: { ar: 'خامساً', en: '05' },
-    title: { ar: 'الروابط الشخصية والتواصل', en: 'Personal Links & Contact' },
-    shortTitle: { ar: 'التواصل', en: 'Contact' },
-    description: {
-      ar: 'تابع آخر الإصدارات والأعمال الجديدة أو تواصل معي مباشرة للاقتراحات والتعاون.',
-      en: 'Follow the latest releases and projects or get in touch directly for feedback and collaboration.',
-    },
-    accent: 'slate',
-    kind: 'social',
-    order: 4,
+    order: 1,
   },
 ];
 
@@ -141,6 +102,27 @@ export function isSafeHttps(raw) {
     return parsed.protocol === 'https:' && Boolean(parsed.hostname);
   } catch {
     return false;
+  }
+}
+
+export function isDummyExampleUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return false;
+  if (
+    trimmed.includes('@example.com') ||
+    trimmed === '@username' ||
+    trimmed === 'in/username' ||
+    trimmed.includes('/username') ||
+    trimmed.includes('/@username')
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.hostname === 'example.com' || parsed.hostname === 'www.example.com';
+  } catch {
+    return trimmed === 'example.com' || trimmed.startsWith('example.com/');
   }
 }
 
@@ -296,7 +278,7 @@ export function validateAndNormalizeApp(
     (c) => c && c.id && c.kind !== 'social' && c.id !== 'social'
   );
   const validCategoryIds = new Set(appCategories.map((c) => c.id));
-  const fallbackCategory = appCategories[0]?.id || 'educational';
+  const fallbackCategory = appCategories[0]?.id || 'apps';
 
   const requestedCat = cleanText(input?.category, 80);
   const category = validCategoryIds.has(requestedCat)
@@ -461,12 +443,42 @@ export async function readCatalogFromBlobs() {
   const store = getRawabetiStore();
   const data = await store.get(CATALOG_KEY, { type: 'json' });
   if (data && typeof data === 'object') {
-    const categories =
+    const rawCats =
       Array.isArray(data.categories) && data.categories.length > 0
-        ? reindexCategories(data.categories)
-        : reindexCategories(DEFAULT_CATEGORIES);
-    const apps = Array.isArray(data.apps) ? reindexItems(data.apps) : [];
-    const socials = Array.isArray(data.socials) ? reindexItems(data.socials) : null;
+        ? data.categories
+        : DEFAULT_CATEGORIES;
+    // Normalize legacy 5-section default set into the requested 2 sections (apps / ads)
+    const legacyDefaultIds = new Set(['educational', 'games', 'kids', 'websites', 'social']);
+    const isOnlyLegacyDefaults =
+      rawCats.every((c) => c && legacyDefaultIds.has(c.id)) &&
+      !rawCats.some((c) => c && (c.id === 'apps' || c.id === 'ads'));
+    const categories = reindexCategories(
+      isOnlyLegacyDefaults ? DEFAULT_CATEGORIES : rawCats
+    );
+
+    const apps = Array.isArray(data.apps)
+      ? reindexItems(
+          data.apps
+            .filter((a) => a && !isDummyExampleUrl(a.url) && !isDummyExampleUrl(a.displayUrl))
+            .map((a) =>
+              isOnlyLegacyDefaults && legacyDefaultIds.has(a.category)
+                ? {
+                    ...a,
+                    category: 'apps',
+                    categoryLabel: { ar: 'تطبيقاتي', en: 'My Apps' },
+                    accent: 'violet',
+                  }
+                : a
+            )
+        )
+      : [];
+    const socials = Array.isArray(data.socials)
+      ? reindexItems(
+          data.socials.filter(
+            (s) => s && !isDummyExampleUrl(s.url) && !isDummyExampleUrl(s.handle)
+          )
+        )
+      : [];
     return {
       initialized: true,
       categories,
@@ -482,8 +494,19 @@ export async function readCatalogFromBlobs() {
     return {
       initialized: true,
       categories: reindexCategories(DEFAULT_CATEGORIES),
-      apps: reindexItems(legacyApps),
-      socials: null,
+      apps: reindexItems(
+        legacyApps
+          .filter((a) => a && !isDummyExampleUrl(a.url) && !isDummyExampleUrl(a.displayUrl))
+          .map((a) => ({
+            ...a,
+            category: a.category === 'ads' ? 'ads' : 'apps',
+            categoryLabel:
+              a.category === 'ads'
+                ? { ar: 'إعلاناتي', en: 'My Ads' }
+                : { ar: 'تطبيقاتي', en: 'My Apps' },
+          }))
+      ),
+      socials: [],
       updatedAt: new Date().toISOString(),
     };
   }

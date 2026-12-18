@@ -102,7 +102,7 @@
 
         <section class="stats-grid" aria-label="ملخص البيانات">
           <div class="stat-card">
-            <span class="stat-label">إجمالي التطبيقات</span>
+            <span class="stat-label">إجمالي الروابط</span>
             <strong id="stat-apps">0</strong>
           </div>
           <div class="stat-card">
@@ -147,7 +147,7 @@
                 class="search-input"
                 placeholder="ابحث عن تطبيق أو رابط..."
               />
-              <button type="button" id="add-app-btn" class="btn btn-emerald">+ إضافة تطبيق جديد</button>
+              <button type="button" id="add-app-btn" class="btn btn-emerald">+ إضافة رابط جديد</button>
             </div>
           </div>
 
@@ -180,25 +180,25 @@
     <div id="app-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h2 id="app-modal-title">إضافة تطبيق جديد</h2>
+          <h2 id="app-modal-title">إضافة رابط جديد</h2>
           <button type="button" class="btn-close" data-close-modal="app-modal" aria-label="إغلاق">×</button>
         </div>
         <form id="app-form" class="modal-body" novalidate>
           <input type="hidden" id="app-id" />
           <div class="form-row">
             <div class="field">
-              <label for="app-name-ar">اسم التطبيق *</label>
-              <input id="app-name-ar" type="text" required placeholder="مثال: تحدي جدول الضرب" />
+              <label for="app-name-ar">الاسم *</label>
+              <input id="app-name-ar" type="text" required placeholder="مثال: اسم التطبيق أو الإعلان" />
             </div>
             <div class="field">
               <label for="app-name-en">الاسم الإنجليزي (اختياري)</label>
-              <input id="app-name-en" type="text" dir="ltr" placeholder="Math Lab" />
+              <input id="app-name-en" type="text" dir="ltr" placeholder="App or Ad name" />
             </div>
           </div>
 
           <div class="field">
-            <label for="app-desc-ar">وصف التطبيق *</label>
-            <textarea id="app-desc-ar" rows="3" required placeholder="وصف مختصر يوضح فائدة التطبيق..."></textarea>
+            <label for="app-desc-ar">الوصف *</label>
+            <textarea id="app-desc-ar" rows="3" required placeholder="وصف مختصر وواضح..."></textarea>
           </div>
 
           <div class="field">
@@ -207,18 +207,18 @@
           </div>
 
           <div class="field">
-            <label for="app-url">رابط التطبيق (HTTPS فقط) *</label>
-            <input id="app-url" type="url" dir="ltr" required placeholder="https://example.netlify.app" />
+            <label for="app-url">الرابط (HTTPS فقط) *</label>
+            <input id="app-url" type="url" dir="ltr" required placeholder="https://your-app.netlify.app" />
           </div>
 
           <div class="field">
-            <label for="app-image">رابط صورة التطبيق (اختياري)</label>
-            <input id="app-image" type="text" dir="ltr" placeholder="https://example.com/icon.png" />
+            <label for="app-image">رابط الصورة (اختياري)</label>
+            <input id="app-image" type="text" dir="ltr" placeholder="https://your-site.netlify.app/icon.png" />
           </div>
 
           <div class="form-row">
             <div class="field">
-              <label for="app-category">القسم *</label>
+              <label for="app-category">نوع الرابط (القسم) *</label>
               <select id="app-category"></select>
             </div>
             <div class="field">
@@ -316,18 +316,18 @@
           <input type="hidden" id="social-id" />
           <div class="form-row">
             <div class="field">
-              <label for="social-name-ar">اسم المنصة *</label>
-              <input id="social-name-ar" type="text" required placeholder="مثال: YouTube" />
+              <label for="social-name-ar">اسم الرابط *</label>
+              <input id="social-name-ar" type="text" required placeholder="مثال: الموقع الشخصي" />
             </div>
             <div class="field">
               <label for="social-handle">المعرّف أو العنوان</label>
-              <input id="social-handle" type="text" dir="ltr" placeholder="@username" />
+              <input id="social-handle" type="text" dir="ltr" placeholder="your-handle" />
             </div>
           </div>
 
           <div class="field">
             <label for="social-url">الرابط (HTTPS أو mailto:) *</label>
-            <input id="social-url" type="text" dir="ltr" required placeholder="https://youtube.com/@username" />
+            <input id="social-url" type="text" dir="ltr" required placeholder="https://your-link.com" />
           </div>
 
           <div class="field">

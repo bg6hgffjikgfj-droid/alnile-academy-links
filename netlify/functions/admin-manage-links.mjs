@@ -6,6 +6,7 @@ import {
 import {
   DEFAULT_CATEGORIES,
   getOrCreateSessionSecretFromBlobs,
+  isDummyExampleUrl,
   jsonResponse,
   readCatalogFromBlobs,
   sanitizeSeedId,
@@ -60,7 +61,7 @@ export default async function handler(req) {
     const catalog = await loadWorkingCatalog();
     const entity = body?.entity || 'app';
 
-    // 1) One-time import from links.js (categories + apps + socials)
+    // 1) One-time import from links.js (categories + apps + socials, excluding dummy example.com)
     if (req.method === 'POST' && body?.action === 'seed') {
       const existing = await readCatalogFromBlobs();
       if (existing && (existing.apps.length > 0 || (existing.socials && existing.socials.length > 0))) {
@@ -93,6 +94,9 @@ export default async function handler(req) {
       const apps = [];
       const seenAppIds = new Set();
       for (let i = 0; i < rawApps.length; i++) {
+        if (isDummyExampleUrl(rawApps[i]?.url) || isDummyExampleUrl(rawApps[i]?.displayUrl)) {
+          continue;
+        }
         const res = validateAndNormalizeApp(rawApps[i], null, i, finalCats);
         if (res.app) {
           let safeId = sanitizeSeedId(rawApps[i]?.id, res.app.id);
@@ -106,6 +110,9 @@ export default async function handler(req) {
       const socials = [];
       const seenSocialIds = new Set();
       for (let i = 0; i < rawSocials.length; i++) {
+        if (isDummyExampleUrl(rawSocials[i]?.url) || isDummyExampleUrl(rawSocials[i]?.handle)) {
+          continue;
+        }
         const res = validateAndNormalizeSocial(rawSocials[i], null, i);
         if (res.social) {
           let safeId = sanitizeSeedId(rawSocials[i]?.id, res.social.id);

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Lang, SocialLinkItem } from '../types';
 import { getSafeLinkHref } from '../utils/security';
 import { AppIcon } from './BrandMark';
@@ -9,7 +8,6 @@ interface SocialCardProps {
   lang: Lang;
   clickCount: number;
   onTrackOpen: (id: string) => void;
-  onCopy: (value: string, label: string) => Promise<boolean> | boolean;
   onPreviewUnconfigured: (item: SocialLinkItem) => void;
 }
 
@@ -18,28 +16,10 @@ export function SocialCard({
   lang,
   clickCount,
   onTrackOpen,
-  onCopy,
   onPreviewUnconfigured,
 }: SocialCardProps) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
   const safeHref = getSafeLinkHref(item.url, Boolean(item.isEmail));
   const canLaunch = Boolean(item.isConfigured && safeHref);
-
-  const handleCopy = async () => {
-    const ok = await onCopy(item.isEmail ? item.displayUrl : item.url, item.name[lang]);
-    if (!ok) return;
-    setCopied(true);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setCopied(false), 1800);
-  };
 
   const handleOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!canLaunch) {
@@ -57,27 +37,6 @@ export function SocialCard({
           <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
             <AppIcon name={item.icon} className="w-5 h-5" />
           </div>
-
-          <button
-            type="button"
-            onClick={handleCopy}
-            aria-label={
-              lang === 'ar' ? `نسخ ${item.name.ar}` : `Copy ${item.name.en}`
-            }
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-emerald-700">{lang === 'ar' ? 'تم النسخ' : 'Copied'}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'نسخ' : 'Copy'}</span>
-              </>
-            )}
-          </button>
         </div>
 
         <div className="mt-4 flex items-baseline justify-between gap-2">

@@ -13,7 +13,13 @@ import { Hero } from './components/Hero';
 import { OfflineBanner, ServiceWorkerUpdateBanner } from './components/PWAInstallButton';
 import { SectionHeader } from './components/SectionHeader';
 import { SocialCard } from './components/SocialCard';
-import { APP_LINKS, CATEGORIES, SITE_INFO, SOCIAL_LINKS } from './data/links';
+import {
+  APP_LINKS,
+  CATEGORIES,
+  isDummyPlaceholderUrl,
+  SITE_INFO,
+  SOCIAL_LINKS,
+} from './data/links';
 import { AppLinkItem, CategoryId, CategoryMeta, Lang, SocialLinkItem } from './types';
 import {
   getSafeLinkHref,
@@ -64,14 +70,73 @@ export default function App() {
         setCategories(data.categories);
       }
       if (Array.isArray(data?.apps)) {
-        setApps(data.apps.filter((item: AppLinkItem) => item && item.status !== 'hidden'));
+        const cleanApps = data.apps.filter(
+          (item: AppLinkItem) =>
+            item &&
+            item.status !== 'hidden' &&
+            !isDummyPlaceholderUrl(item.url) &&
+            !isDummyPlaceholderUrl(item.displayUrl)
+        );
+        setApps(cleanApps);
       }
       if (Array.isArray(data?.socials)) {
-        setSocials(data.socials.filter((item: SocialLinkItem) => item && item.status !== 'hidden'));
+        const cleanSocials = data.socials.filter(
+          (item: SocialLinkItem) =>
+            item &&
+            item.status !== 'hidden' &&
+            !isDummyPlaceholderUrl(item.url) &&
+            !isDummyPlaceholderUrl(item.handle)
+        );
+        setSocials(cleanSocials);
       }
     } catch {
       // Static fallback (public/links.js) stays active when offline or on pure static hosts
     }
+  }, []);
+
+  // Remove any stale legacy dummy app IDs from localStorage
+  useEffect(() => {
+    const legacyDummyIds = new Set([
+      'edu-multiplication',
+      'edu-arabic-reader',
+      'edu-study-planner',
+      'edu-flashcards',
+      'game-trivia',
+      'game-memory',
+      'game-word-puzzle',
+      'game-mental-math',
+      'kids-coloring',
+      'kids-letters',
+      'kids-shapes',
+      'web-templates',
+      'web-image-prep',
+      'web-notes',
+      'web-bookmarks',
+      'social-email',
+      'social-github',
+      'social-x',
+      'social-youtube',
+      'social-linkedin',
+      'social-telegram',
+    ]);
+    setFavorites((prev) => {
+      const filtered = prev.filter((id) => !legacyDummyIds.has(id));
+      if (filtered.length !== prev.length) saveStringArray(FAVORITES_KEY, filtered);
+      return filtered;
+    });
+    setClickCounts((prev) => {
+      let changed = false;
+      const next: Record<string, number> = {};
+      for (const [key, val] of Object.entries(prev)) {
+        if (legacyDummyIds.has(key)) {
+          changed = true;
+        } else {
+          next[key] = val;
+        }
+      }
+      if (changed) saveClickCounts(CLICKS_KEY, next);
+      return changed ? next : prev;
+    });
   }, []);
 
   useEffect(() => {
@@ -95,10 +160,21 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentUrl = window.location.origin + window.location.pathname;
-    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonical) canonical.href = currentUrl;
-    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-    if (ogUrl) ogUrl.content = currentUrl;
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = currentUrl;
+
+    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.content = currentUrl;
   }, []);
 
   // Listen for Service Worker update notifications
@@ -130,31 +206,6 @@ export default function App() {
     }, 2600);
   };
 
-  const copyText = async (text: string): Promise<boolean> => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch {
-      // Fallback below
-    }
-    try {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(textarea);
-      return ok;
-    } catch {
-      return false;
-    }
-  };
-
   const handleToggleFavorite = (id: string) => {
     setFavorites((prev) => {
       const exists = prev.includes(id);
@@ -181,31 +232,6 @@ export default function App() {
     });
   };
 
-  const handleCopyUrl = async (url: string, label: string): Promise<boolean> => {
-    const cleanUrl = typeof url === 'string' ? url.trim() : '';
-    if (!cleanUrl) {
-      showToast(
-        lang === 'ar'
-          ? 'لا يوجد رابط صالح للنسخ.'
-          : 'No valid link available to copy.'
-      );
-      return false;
-    }
-    const ok = await copyText(cleanUrl);
-    if (ok) {
-      showToast(
-        lang === 'ar' ? `تم نسخ رابط: ${label}` : `Copied link: ${label}`
-      );
-    } else {
-      showToast(
-        lang === 'ar'
-          ? 'تعذر النسخ التلقائي — يمكنك نسخ الرابط يدوياً.'
-          : 'Could not copy automatically — please copy manually.'
-      );
-    }
-    return ok;
-  };
-
   const handleShareItem = async (item: AppLinkItem) => {
     const safeUrl = getSafeLinkHref(item.url, false) || window.location.href;
     const shareData = {
@@ -223,7 +249,11 @@ export default function App() {
       }
     }
 
-    await handleCopyUrl(safeUrl, item.name[lang]);
+    showToast(
+      lang === 'ar'
+        ? 'المشاركة المباشرة غير متاحة في هذا المتصفح.'
+        : 'Direct sharing is unavailable in this browser.'
+    );
   };
 
   const handleShareSite = async () => {
@@ -243,32 +273,18 @@ export default function App() {
       }
     }
 
-    const ok = await copyText(shareUrl);
-    if (ok) {
-      showToast(
-        lang === 'ar'
-          ? 'تم نسخ رابط موقع روابطي للمشاركة.'
-          : 'Rawabeti site link copied to share.'
-      );
-    } else {
-      showToast(
-        lang === 'ar'
-          ? 'يمكنك نسخ عنوان الصفحة من شريط المتصفح.'
-          : 'You can copy the page URL from the address bar.'
-      );
-    }
-  };
-
-  const handlePreviewUnconfiguredSocial = async (item: SocialLinkItem) => {
-    const ok = await copyText(item.url || item.displayUrl);
     showToast(
       lang === 'ar'
-        ? ok
-          ? `تم نسخ الرابط النموذجي (${item.name.ar}). عدّله في links.js.`
-          : `رابط تجريبي (${item.name.ar}) — عدّله في links.js.`
-        : ok
-          ? `Sample link copied (${item.name.en}). Update it in links.js.`
-          : `Sample link (${item.name.en}) — update it in links.js.`
+        ? 'يمكنك مشاركة رابط الصفحة من شريط المتصفح.'
+        : 'You can share the page URL from the address bar.'
+    );
+  };
+
+  const handlePreviewUnconfiguredSocial = (item: SocialLinkItem) => {
+    showToast(
+      lang === 'ar'
+        ? `رابط (${item.name.ar}) غير مفعّل حالياً.`
+        : `Link (${item.name.en}) is not configured yet.`
     );
   };
 
@@ -330,9 +346,7 @@ export default function App() {
   }, [activeFilter, filteredApps, normalizedQuery]);
 
   const socialCategory = useMemo(
-    () =>
-      categories.find((c) => c.kind === 'social' || c.id === 'social') ||
-      CATEGORIES[CATEGORIES.length - 1],
+    () => categories.find((c) => c.kind === 'social' || c.id === 'social') || null,
     [categories]
   );
 
@@ -342,8 +356,8 @@ export default function App() {
   );
 
   const filteredSocials = useMemo(() => {
-    const socialId = socialCategory?.id || 'social';
-    if (activeFilter !== 'all' && activeFilter !== socialId) {
+    if (!socialCategory) return [];
+    if (activeFilter !== 'all' && activeFilter !== socialCategory.id) {
       return [];
     }
     if (!normalizedQuery) return socials;
@@ -355,12 +369,11 @@ export default function App() {
         s.description.ar.toLowerCase().includes(normalizedQuery) ||
         s.description.en.toLowerCase().includes(normalizedQuery)
     );
-  }, [activeFilter, normalizedQuery, socialCategory?.id, socials]);
+  }, [activeFilter, normalizedQuery, socialCategory, socials]);
 
   const visibleAppSections = useMemo(() => {
-    const socialId = socialCategory?.id || 'social';
-    if (activeFilter === socialId) return [];
-    return appCategories
+    if (socialCategory && activeFilter === socialCategory.id) return [];
+    const mapped = appCategories
       .filter(
         (cat) =>
           activeFilter === 'all' ||
@@ -370,13 +383,22 @@ export default function App() {
       .map((cat) => ({
         category: cat,
         items: filteredApps.filter((a) => a.category === cat.id),
-      }))
-      .filter((group) => group.items.length > 0);
-  }, [activeFilter, appCategories, filteredApps, socialCategory?.id]);
+      }));
+
+    if (activeFilter === 'favorites' || normalizedQuery) {
+      return mapped.filter((group) => group.items.length > 0);
+    }
+    return mapped;
+  }, [activeFilter, appCategories, filteredApps, normalizedQuery, socialCategory]);
 
   const totalVisibleMatches =
     visibleAppSections.reduce((acc, g) => acc + g.items.length, 0) +
     filteredSocials.length;
+
+  const showNoMatchesCard =
+    activeFilter === 'favorites'
+      ? totalVisibleMatches === 0
+      : Boolean(normalizedQuery) && totalVisibleMatches === 0;
 
   const toggleLang = () => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'));
 
@@ -543,7 +565,7 @@ export default function App() {
 
         {/* Main Sections Container */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-20">
-          {totalVisibleMatches === 0 ? (
+          {showNoMatchesCard ? (
             <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 px-6">
               <h2 className="font-display font-semibold text-xl text-[#0F172A]">
                 {activeFilter === 'favorites'
@@ -568,7 +590,7 @@ export default function App() {
                 onClick={resetFilters}
                 className="mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-600 text-white text-sm font-medium transition-colors cursor-pointer"
               >
-                {lang === 'ar' ? 'عرض جميع التطبيقات' : 'Show All Apps'}
+                {lang === 'ar' ? 'عرض جميع الروابط' : 'Show All Links'}
               </button>
             </div>
           ) : (
@@ -586,19 +608,19 @@ export default function App() {
                       </span>
                       <span className="text-slate-500 font-normal tabular-nums">
                         {lang === 'ar'
-                          ? `${featuredApps.length} تطبيقات`
-                          : `${featuredApps.length} apps`}
+                          ? `${featuredApps.length} روابط`
+                          : `${featuredApps.length} links`}
                       </span>
                     </div>
 
                     <h2 className="mt-1.5 font-display font-bold text-2xl sm:text-3xl text-[#0F172A] tracking-tight">
-                      {lang === 'ar' ? 'التطبيقات المميزة' : 'Featured Apps'}
+                      {lang === 'ar' ? 'الروابط المميزة' : 'Featured Links'}
                     </h2>
 
                     <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
                       {lang === 'ar'
-                        ? 'أبرز التطبيقات والمشاريع المختارة من كل قسم للوصول السريع.'
-                        : 'Highlighted apps and projects hand-picked across every section for quick access.'}
+                        ? 'أبرز التطبيقات والإعلانات المختارة للوصول السريع.'
+                        : 'Highlighted apps and ads hand-picked for quick access.'}
                     </p>
                   </div>
 
@@ -613,7 +635,6 @@ export default function App() {
                         onToggleFavorite={handleToggleFavorite}
                         onTrackOpen={handleTrackOpen}
                         onOpenDetails={setSelectedApp}
-                        onCopyUrl={handleCopyUrl}
                         onShareItem={handleShareItem}
                       />
                     ))}
@@ -621,7 +642,7 @@ export default function App() {
                 </section>
               )}
 
-              {/* Sections 1–4: Apps & Projects */}
+              {/* Dedicated Sections: تطبيقاتي & إعلاناتي */}
               {visibleAppSections.map(({ category, items }) => (
                 <section key={category.id} id={category.id} className="scroll-mt-24 space-y-8">
                   <SectionHeader
@@ -629,26 +650,33 @@ export default function App() {
                     lang={lang}
                     itemCount={items.length}
                   />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
-                    {items.map((item) => (
-                      <AppCard
-                        key={item.id}
-                        item={item}
-                        lang={lang}
-                        isFavorite={favorites.includes(item.id)}
-                        clickCount={clickCounts[item.id] || 0}
-                        onToggleFavorite={handleToggleFavorite}
-                        onTrackOpen={handleTrackOpen}
-                        onOpenDetails={setSelectedApp}
-                        onCopyUrl={handleCopyUrl}
-                        onShareItem={handleShareItem}
-                      />
-                    ))}
-                  </div>
+                  {items.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200 px-6 py-12 text-center">
+                      <p className="text-sm sm:text-base font-medium text-slate-600">
+                        {lang === 'ar' ? 'لا توجد روابط بعد' : 'No links yet'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+                      {items.map((item) => (
+                        <AppCard
+                          key={item.id}
+                          item={item}
+                          lang={lang}
+                          isFavorite={favorites.includes(item.id)}
+                          clickCount={clickCounts[item.id] || 0}
+                          onToggleFavorite={handleToggleFavorite}
+                          onTrackOpen={handleTrackOpen}
+                          onOpenDetails={setSelectedApp}
+                          onShareItem={handleShareItem}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               ))}
 
-              {/* Section 5: Personal Links & Contact */}
+              {/* Optional Personal Links Section (hidden when empty) */}
               {filteredSocials.length > 0 && socialCategory && (
                 <section id={socialCategory.id} className="scroll-mt-24 space-y-8">
                   <SectionHeader
@@ -664,7 +692,6 @@ export default function App() {
                         lang={lang}
                         clickCount={clickCounts[item.id] || 0}
                         onTrackOpen={handleTrackOpen}
-                        onCopy={handleCopyUrl}
                         onPreviewUnconfigured={handlePreviewUnconfiguredSocial}
                       />
                     ))}
@@ -693,7 +720,6 @@ export default function App() {
         onTrackOpen={handleTrackOpen}
         onShareItem={handleShareItem}
         onClose={() => setSelectedApp(null)}
-        onCopyUrl={handleCopyUrl}
       />
 
       {/* Inline Toast Feedback (replaces window.alert) */}

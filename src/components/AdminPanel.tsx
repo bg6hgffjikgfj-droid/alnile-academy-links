@@ -29,10 +29,8 @@ interface AdminPanelProps {
 type AdminFilter = 'all' | 'published' | 'hidden' | 'featured';
 
 const ADMIN_CATEGORIES: { id: Exclude<CategoryId, 'social'>; label: string }[] = [
-  { id: 'educational', label: 'تطبيقاتي التعليمية' },
-  { id: 'games', label: 'الألعاب والاختبارات' },
-  { id: 'kids', label: 'تطبيقات الأطفال والتلوين' },
-  { id: 'websites', label: 'المواقع والمشاريع' },
+  { id: 'apps', label: 'تطبيق (يظهر في قسم تطبيقاتي)' },
+  { id: 'ads', label: 'إعلان (يظهر في قسم إعلاناتي)' },
 ];
 
 const ICON_OPTIONS: { key: AppIconKey; label: string }[] = [
@@ -112,7 +110,7 @@ const EMPTY_FORM: FormState = {
   url: '',
   imageUrl: '',
   icon: 'layers',
-  category: 'educational',
+  category: 'apps',
   featured: false,
   status: 'published',
 };
@@ -341,7 +339,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
   const openEditForm = (item: AppLinkItem) => {
     const validCat = ADMIN_CATEGORIES.some((c) => c.id === item.category)
       ? (item.category as Exclude<CategoryId, 'social'>)
-      : 'educational';
+      : 'apps';
     setForm({
       id: item.id,
       nameAr: item.name.ar,
@@ -1055,7 +1053,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
                   dir="ltr"
                   value={form.imageUrl}
                   onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="https://example.com/cover.png"
+                  placeholder="https://your-site.netlify.app/cover.png"
                   className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-600"
                 />
               </div>

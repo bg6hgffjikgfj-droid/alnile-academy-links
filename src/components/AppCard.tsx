@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Heart, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, Heart, Share2 } from 'lucide-react';
 import { AppLinkItem, Lang } from '../types';
 import { getSafeLinkHref, isSafeImageUrl } from '../utils/security';
 import { AppIcon } from './BrandMark';
@@ -12,7 +12,6 @@ interface AppCardProps {
   onToggleFavorite: (id: string) => void;
   onTrackOpen: (id: string) => void;
   onOpenDetails: (item: AppLinkItem) => void;
-  onCopyUrl: (url: string, label: string) => Promise<boolean> | boolean;
   onShareItem: (item: AppLinkItem) => void;
 }
 
@@ -31,35 +30,18 @@ export function AppCard({
   onToggleFavorite,
   onTrackOpen,
   onOpenDetails,
-  onCopyUrl,
   onShareItem,
 }: AppCardProps) {
-  const [copied, setCopied] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
-  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setImgFailed(false);
   }, [item.imageUrl]);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
   const safeHref = getSafeLinkHref(item.url, false);
   const safeImage = isSafeImageUrl(item.imageUrl);
   const canLaunch = Boolean(item.isConfigured && safeHref);
   const iconStyle = ACCENT_ICON_STYLES[item.accent] || ACCENT_ICON_STYLES.violet;
-
-  const handleCopy = async () => {
-    const ok = await onCopyUrl(item.url || item.displayUrl, item.name[lang]);
-    if (!ok) return;
-    setCopied(true);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setCopied(false), 1800);
-  };
 
   const handleOpenClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!canLaunch) {
@@ -183,20 +165,6 @@ export function AppCard({
           >
             {item.displayUrl}
           </span>
-          <button
-            type="button"
-            onClick={handleCopy}
-            aria-label={
-              lang === 'ar' ? `نسخ رابط ${item.name.ar}` : `Copy link for ${item.name.en}`
-            }
-            className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-violet-700 hover:bg-white transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
-          >
-            {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
         </div>
 
         <div className="flex items-center gap-2">
