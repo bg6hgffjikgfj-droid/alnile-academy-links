@@ -126,9 +126,11 @@ export function AppDetailModal({
 
         {/* Scrollable Body */}
         <div className="p-6 space-y-5 overflow-y-auto">
-          <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-            {item.details[lang]}
-          </p>
+          {item.details[lang] && (
+            <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+              {item.details[lang]}
+            </p>
+          )}
 
           {item.highlights.length > 0 && (
             <div>

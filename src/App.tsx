@@ -11,6 +11,11 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { OfflineBanner, ServiceWorkerUpdateBanner } from './components/PWAInstallButton';
+import {
+  QuickLinkDraft,
+  QuickLinkModal,
+  QuickLinkModalMode,
+} from './components/QuickLinkModal';
 import { SectionHeader } from './components/SectionHeader';
 import { SocialCard } from './components/SocialCard';
 import {
@@ -56,7 +61,36 @@ export default function App() {
     typeof window !== 'undefined' ? loadClickCounts(CLICKS_KEY) : {}
   );
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [requiresSetup, setRequiresSetup] = useState(false);
+  const [quickMode, setQuickMode] = useState<QuickLinkModalMode>('closed');
+  const [editingItem, setEditingItem] = useState<AppLinkItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState<AppLinkItem | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: 'add' }
+    | { type: 'edit'; item: AppLinkItem }
+    | { type: 'delete'; item: AppLinkItem }
+    | null
+  >(null);
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const checkAdminSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin-login', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setIsAdmin(Boolean(data?.authenticated));
+      setRequiresSetup(Boolean(data?.requiresSetup));
+    } catch {
+      // Pure static/offline fallback keeps public catalog working
+    }
+  }, []);
 
   const loadLiveCatalog = useCallback(async () => {
     try {
@@ -141,14 +175,16 @@ export default function App() {
 
   useEffect(() => {
     loadLiveCatalog();
+    checkAdminSession();
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         loadLiveCatalog();
+        checkAdminSession();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [loadLiveCatalog]);
+  }, [checkAdminSession, loadLiveCatalog]);
 
   // Sync HTML language & direction
   useEffect(() => {
@@ -295,6 +331,284 @@ export default function App() {
     }
   };
 
+  const applySavedCatalog = (data: { categories?: CategoryMeta[]; apps?: AppLinkItem[] }) => {
+    if (Array.isArray(data?.categories) && data.categories.length > 0) {
+      setCategories(data.categories);
+    }
+    if (Array.isArray(data?.apps)) {
+      setApps(
+        data.apps.filter(
+          (item) =>
+            item &&
+            item.status !== 'hidden' &&
+            !isDummyPlaceholderUrl(item.url) &&
+            !isDummyPlaceholderUrl(item.displayUrl)
+        )
+      );
+    }
+  };
+
+  const openActionModal = (
+    action: { type: 'add' } | { type: 'edit'; item: AppLinkItem } | { type: 'delete'; item: AppLinkItem }
+  ) => {
+    setQuickError(null);
+    if (!isAdmin) {
+      setPendingAction(action);
+      setQuickMode('auth');
+      return;
+    }
+    if (action.type === 'add') {
+      setEditingItem(null);
+      setDeletingItem(null);
+      setQuickMode('form');
+    } else if (action.type === 'edit') {
+      setEditingItem(action.item);
+      setDeletingItem(null);
+      setQuickMode('form');
+    } else {
+      setDeletingItem(action.item);
+      setEditingItem(null);
+      setQuickMode('delete');
+    }
+  };
+
+  const handleOpenAddLink = () => openActionModal({ type: 'add' });
+  const handleOpenEditLink = (item: AppLinkItem) => openActionModal({ type: 'edit', item });
+  const handleOpenDeleteLink = (item: AppLinkItem) => openActionModal({ type: 'delete', item });
+
+  const handleOpenAdminLogin = () => {
+    setQuickError(null);
+    setPendingAction(null);
+    setEditingItem(null);
+    setDeletingItem(null);
+    setQuickMode('auth');
+  };
+
+  const handleAdminLogout = async () => {
+    try {
+      await fetch('/api/admin-logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'rawabeti-admin',
+        },
+      });
+    } catch {
+      // Clear local admin state even if network call fails
+    }
+    setIsAdmin(false);
+    setQuickMode('closed');
+    setQuickError(null);
+    setPendingAction(null);
+    setEditingItem(null);
+    setDeletingItem(null);
+    showToast(
+      lang === 'ar'
+        ? 'تم تسجيل الخروج بنجاح.'
+        : 'Signed out successfully.'
+    );
+  };
+
+  const handleCloseQuickModal = () => {
+    setQuickMode('closed');
+    setQuickError(null);
+    setPendingAction(null);
+    setEditingItem(null);
+    setDeletingItem(null);
+  };
+
+  const handleQuickAuthSubmit = async (
+    password: string,
+    action: 'login' | 'setup'
+  ): Promise<boolean> => {
+    setQuickSubmitting(true);
+    setQuickError(null);
+    try {
+      const res = await fetch('/api/admin-login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'rawabeti-admin',
+        },
+        body: JSON.stringify({ action, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setQuickError(
+          data?.error ||
+            (lang === 'ar' ? 'تعذر تسجيل الدخول.' : 'Could not sign in.')
+        );
+        return false;
+      }
+      setIsAdmin(true);
+      setRequiresSetup(false);
+      const next = pendingAction;
+      setPendingAction(null);
+      if (!next) {
+        setEditingItem(null);
+        setDeletingItem(null);
+        setQuickMode('closed');
+        showToast(
+          lang === 'ar'
+            ? 'تم تسجيل دخول المدير — يمكنك الآن إضافة روابطك وتعديلها وحذفها.'
+            : 'Admin signed in — add, edit, and delete controls are now visible.'
+        );
+        return true;
+      }
+      if (next.type === 'edit') {
+        setEditingItem(next.item);
+        setDeletingItem(null);
+        setQuickMode('form');
+      } else if (next.type === 'delete') {
+        setDeletingItem(next.item);
+        setEditingItem(null);
+        setQuickMode('delete');
+      } else {
+        setEditingItem(null);
+        setDeletingItem(null);
+        setQuickMode('form');
+      }
+      return true;
+    } catch {
+      setQuickError(
+        lang === 'ar'
+          ? 'تعذر الاتصال بالخادم. حاول مرة أخرى.'
+          : 'Could not reach the server. Please try again.'
+      );
+      return false;
+    } finally {
+      setQuickSubmitting(false);
+    }
+  };
+
+  const handleQuickSaveLink = async (draft: QuickLinkDraft): Promise<boolean> => {
+    setQuickSubmitting(true);
+    setQuickError(null);
+    try {
+      const isEdit = Boolean(draft.id);
+      const existing = isEdit ? apps.find((a) => a.id === draft.id) : undefined;
+      const payload = {
+        entity: 'app',
+        app: {
+          ...(existing || {}),
+          id: draft.id || undefined,
+          name: { ar: draft.name, en: draft.name },
+          description: { ar: draft.description, en: draft.description },
+          details: { ar: draft.description, en: draft.description },
+          url: draft.url,
+          category: draft.category,
+          icon: existing?.icon || (draft.category === 'ads' ? 'layout' : 'layers'),
+          status: existing?.status === 'hidden' ? 'hidden' : 'published',
+          featured: Boolean(existing?.featured),
+          isConfigured: true,
+        },
+      };
+
+      const res = await fetch('/api/admin-manage-links', {
+        method: isEdit ? 'PUT' : 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'rawabeti-admin',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.status === 401) {
+        setIsAdmin(false);
+        setQuickMode('auth');
+        setQuickError(
+          lang === 'ar'
+            ? 'انتهت صلاحية الجلسة. يرجى إدخال كلمة المرور للمتابعة.'
+            : 'Session expired. Please sign in again.'
+        );
+        return false;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setQuickError(
+          data?.error || (lang === 'ar' ? 'تعذر حفظ الرابط.' : 'Could not save link.')
+        );
+        return false;
+      }
+
+      applySavedCatalog(data);
+      handleCloseQuickModal();
+      showToast(
+        isEdit
+          ? lang === 'ar'
+            ? 'تم تعديل الرابط وحفظه.'
+            : 'Link updated and saved.'
+          : lang === 'ar'
+            ? 'تمت إضافة الرابط وحفظه.'
+            : 'Link added and saved.'
+      );
+      return true;
+    } catch {
+      setQuickError(
+        lang === 'ar'
+          ? 'حدث خطأ أثناء حفظ الرابط.'
+          : 'An error occurred while saving the link.'
+      );
+      return false;
+    } finally {
+      setQuickSubmitting(false);
+    }
+  };
+
+  const handleQuickConfirmDelete = async (id: string): Promise<boolean> => {
+    setQuickSubmitting(true);
+    setQuickError(null);
+    try {
+      const res = await fetch('/api/admin-manage-links', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'rawabeti-admin',
+        },
+        body: JSON.stringify({ entity: 'app', id }),
+      });
+
+      if (res.status === 401) {
+        setIsAdmin(false);
+        setQuickMode('auth');
+        setQuickError(
+          lang === 'ar'
+            ? 'انتهت صلاحية الجلسة. يرجى إدخال كلمة المرور للمتابعة.'
+            : 'Session expired. Please sign in again.'
+        );
+        return false;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setQuickError(
+          data?.error || (lang === 'ar' ? 'تعذر حذف الرابط.' : 'Could not delete link.')
+        );
+        return false;
+      }
+
+      applySavedCatalog(data);
+      if (selectedApp?.id === id) setSelectedApp(null);
+      handleCloseQuickModal();
+      showToast(lang === 'ar' ? 'تم حذف الرابط.' : 'Link deleted.');
+      return true;
+    } catch {
+      setQuickError(
+        lang === 'ar'
+          ? 'حدث خطأ أثناء حذف الرابط.'
+          : 'An error occurred while deleting the link.'
+      );
+      return false;
+    } finally {
+      setQuickSubmitting(false);
+    }
+  };
+
   const validFavorites = useMemo(
     () => favorites.filter((id) => apps.some((item) => item.id === id)),
     [apps, favorites]
@@ -415,7 +729,10 @@ export default function App() {
       <Header
         lang={lang}
         categories={categories}
+        isAdmin={isAdmin}
         onShare={handleShareSite}
+        onAddLink={handleOpenAddLink}
+        onLogout={handleAdminLogout}
       />
 
       {waitingWorker && (
@@ -429,8 +746,10 @@ export default function App() {
       <main className="flex-1">
         <Hero
           lang={lang}
+          isAdmin={isAdmin}
           onToggleLang={toggleLang}
           onShare={handleShareSite}
+          onAddLink={handleOpenAddLink}
           onInstalled={() =>
             showToast(
               lang === 'ar'
@@ -636,6 +955,8 @@ export default function App() {
                         onTrackOpen={handleTrackOpen}
                         onOpenDetails={setSelectedApp}
                         onShareItem={handleShareItem}
+                        onEdit={isAdmin ? handleOpenEditLink : undefined}
+                        onDelete={isAdmin ? handleOpenDeleteLink : undefined}
                       />
                     ))}
                   </div>
@@ -669,6 +990,8 @@ export default function App() {
                           onTrackOpen={handleTrackOpen}
                           onOpenDetails={setSelectedApp}
                           onShareItem={handleShareItem}
+                          onEdit={isAdmin ? handleOpenEditLink : undefined}
+                          onDelete={isAdmin ? handleOpenDeleteLink : undefined}
                         />
                       ))}
                     </div>
@@ -706,8 +1029,11 @@ export default function App() {
       <Footer
         lang={lang}
         categories={categories}
+        isAdmin={isAdmin}
         onToggleLang={toggleLang}
         onShare={handleShareSite}
+        onAdminLoginClick={handleOpenAdminLogin}
+        onLogout={handleAdminLogout}
       />
 
       {/* Quick Details Modal */}
@@ -720,6 +1046,21 @@ export default function App() {
         onTrackOpen={handleTrackOpen}
         onShareItem={handleShareItem}
         onClose={() => setSelectedApp(null)}
+      />
+
+      {/* Quick Add / Edit / Delete Link Modal */}
+      <QuickLinkModal
+        mode={quickMode}
+        lang={lang}
+        requiresSetup={requiresSetup}
+        editingItem={editingItem}
+        deletingItem={deletingItem}
+        submitting={quickSubmitting}
+        serverError={quickError}
+        onClose={handleCloseQuickModal}
+        onAuthSubmit={handleQuickAuthSubmit}
+        onSaveLink={handleQuickSaveLink}
+        onConfirmDelete={handleQuickConfirmDelete}
       />
 
       {/* Inline Toast Feedback (replaces window.alert) */}

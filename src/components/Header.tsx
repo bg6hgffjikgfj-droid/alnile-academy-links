@@ -1,15 +1,25 @@
 import { useState } from 'react';
-import { Menu, Share2, X } from 'lucide-react';
+import { LogOut, Menu, Plus, Share2, X } from 'lucide-react';
 import { CategoryMeta, Lang } from '../types';
 import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
   lang: Lang;
   categories: CategoryMeta[];
+  isAdmin: boolean;
   onShare: () => void;
+  onAddLink: () => void;
+  onLogout: () => void;
 }
 
-export function Header({ lang, categories, onShare }: HeaderProps) {
+export function Header({
+  lang,
+  categories,
+  isAdmin,
+  onShare,
+  onAddLink,
+  onLogout,
+}: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNavClick = () => {
@@ -28,7 +38,7 @@ export function Header({ lang, categories, onShare }: HeaderProps) {
           <span>{lang === 'ar' ? 'روابطي' : 'Rawabeti'}</span>
         </a>
 
-        {/* Zone 2: 5 concise single-line text nav links */}
+        {/* Zone 2: Concise single-line section nav links */}
         <nav
           aria-label={lang === 'ar' ? 'الأقسام الرئيسية' : 'Main sections'}
           className="hidden md:flex items-center gap-6"
@@ -44,7 +54,7 @@ export function Header({ lang, categories, onShare }: HeaderProps) {
           ))}
         </nav>
 
-        {/* Zone 3: 1 primary action + mobile menu button */}
+        {/* Zone 3: Share action + admin actions when signed in + mobile menu button */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -54,6 +64,28 @@ export function Header({ lang, categories, onShare }: HeaderProps) {
             <Share2 className="w-4 h-4" strokeWidth={2} />
             <span>{lang === 'ar' ? 'مشاركة الموقع' : 'Share Site'}</span>
           </button>
+
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={onAddLink}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#090E1A] text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <Plus className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                <span>{lang === 'ar' ? 'إضافة روابطي' : 'Add Links'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onLogout}
+                className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-white/10 hover:bg-rose-600/90 text-slate-100 hover:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{lang === 'ar' ? 'تسجيل خروج' : 'Logout'}</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -96,6 +128,32 @@ export function Header({ lang, categories, onShare }: HeaderProps) {
               <Share2 className="w-4 h-4" />
               <span>{lang === 'ar' ? 'مشاركة الموقع' : 'Share Site'}</span>
             </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onAddLink();
+                  }}
+                  className="mt-2 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#090E1A] text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2.5} />
+                  <span>{lang === 'ar' ? 'إضافة روابطي' : 'Add Links'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onLogout();
+                  }}
+                  className="mt-2 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-white/10 hover:bg-rose-600/90 text-slate-100 hover:text-white text-sm font-medium transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'تسجيل خروج' : 'Logout'}</span>
+                </button>
+              </>
+            )}
           </nav>
         </div>
       )}

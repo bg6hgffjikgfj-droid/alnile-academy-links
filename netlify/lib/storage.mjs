@@ -264,9 +264,6 @@ export function validateAndNormalizeApp(
 
   const nameEn = cleanText(input?.name?.en ?? input?.nameEn, 120) || nameAr;
   const descAr = cleanText(input?.description?.ar ?? input?.descriptionAr, 400);
-  if (!descAr) {
-    return { error: 'يرجى إدخال وصف مختصر للتطبيق.' };
-  }
   const descEn = cleanText(input?.description?.en ?? input?.descriptionEn, 400) || descAr;
 
   const rawUrl = cleanText(input?.url, 500);

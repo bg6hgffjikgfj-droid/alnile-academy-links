@@ -125,7 +125,7 @@ export default async function handler(req) {
       if (recorded.locked) {
         return jsonResponse(
           {
-            error: 'تجاوزت الحد المسموح للمحاولات. تم الحظر مؤقتاً لمدة 15 دقيقة.',
+            error: 'تجاوزت الحد المسموح للمحاولات. تم الحظر مؤقتاً لمدة دقيقتين.',
             retryAfterSeconds: recorded.retryAfterSeconds,
           },
           429,

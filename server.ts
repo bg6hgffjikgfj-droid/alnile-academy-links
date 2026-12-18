@@ -218,7 +218,7 @@ async function startServer() {
       if (recorded.locked) {
         res.setHeader('Retry-After', String(recorded.retryAfterSeconds));
         return res.status(429).json({
-          error: 'تجاوزت الحد المسموح للمحاولات. تم الحظر مؤقتاً لمدة 15 دقيقة.',
+          error: 'تجاوزت الحد المسموح للمحاولات. تم الحظر مؤقتاً لمدة دقيقتين.',
           retryAfterSeconds: recorded.retryAfterSeconds,
         });
       }

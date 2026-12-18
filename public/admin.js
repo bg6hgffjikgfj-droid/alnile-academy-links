@@ -842,8 +842,8 @@
       var url = $('app-url').value.trim();
       var imageUrl = $('app-image').value.trim();
 
-      if (!nameAr || !descAr) {
-        errBox.textContent = 'يرجى إدخال اسم التطبيق ووصفه.';
+      if (!nameAr) {
+        errBox.textContent = 'يرجى إدخال اسم الرابط.';
         errBox.classList.remove('hidden');
         return;
       }

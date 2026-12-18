@@ -6,11 +6,22 @@ import { BrandMark } from './BrandMark';
 interface FooterProps {
   lang: Lang;
   categories: CategoryMeta[];
+  isAdmin: boolean;
   onToggleLang: () => void;
   onShare: () => void;
+  onAdminLoginClick: () => void;
+  onLogout: () => void;
 }
 
-export function Footer({ lang, categories, onToggleLang, onShare }: FooterProps) {
+export function Footer({
+  lang,
+  categories,
+  isAdmin,
+  onToggleLang,
+  onShare,
+  onAdminLoginClick,
+  onLogout,
+}: FooterProps) {
   return (
     <footer className="bg-[#090E1A] text-slate-300 border-t border-white/10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
@@ -89,11 +100,30 @@ export function Footer({ lang, categories, onToggleLang, onShare }: FooterProps)
             © {SITE_INFO.copyrightYear} {SITE_INFO.brandAr} ({SITE_INFO.brandEn}).{' '}
             {lang === 'ar' ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
           </p>
-          <p>
-            {lang === 'ar'
-              ? 'موقع ثابت يعمل بالكامل داخل المتصفح.'
-              : 'Static site running entirely in the browser.'}
-          </p>
+          <div className="flex items-center gap-4">
+            <p>
+              {lang === 'ar'
+                ? 'موقع ثابت يعمل بالكامل داخل المتصفح.'
+                : 'Static site running entirely in the browser.'}
+            </p>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="text-xs text-rose-300 hover:text-rose-200 underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'ar' ? 'تسجيل خروج' : 'Logout'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onAdminLoginClick}
+                className="text-xs text-slate-400 hover:text-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'ar' ? 'دخول المدير' : 'Admin Login'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </footer>

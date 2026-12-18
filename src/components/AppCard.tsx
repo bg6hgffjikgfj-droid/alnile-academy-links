@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Heart, Share2 } from 'lucide-react';
+import { ArrowUpRight, Heart, Pencil, Share2, Trash2 } from 'lucide-react';
 import { AppLinkItem, Lang } from '../types';
 import { getSafeLinkHref, isSafeImageUrl } from '../utils/security';
 import { AppIcon } from './BrandMark';
@@ -13,6 +13,8 @@ interface AppCardProps {
   onTrackOpen: (id: string) => void;
   onOpenDetails: (item: AppLinkItem) => void;
   onShareItem: (item: AppLinkItem) => void;
+  onEdit?: (item: AppLinkItem) => void;
+  onDelete?: (item: AppLinkItem) => void;
 }
 
 const ACCENT_ICON_STYLES: Record<AppLinkItem['accent'], string> = {
@@ -31,6 +33,8 @@ export function AppCard({
   onTrackOpen,
   onOpenDetails,
   onShareItem,
+  onEdit,
+  onDelete,
 }: AppCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -146,13 +150,15 @@ export function AppCard({
           )}
         </div>
 
-        {/* App Title & Concise Description */}
+        {/* App Title & Optional Description */}
         <h3 className="mt-1.5 font-display font-semibold text-lg text-[#0F172A] leading-snug">
           {item.name[lang]}
         </h3>
-        <p className="mt-2 text-sm text-slate-600 leading-relaxed line-clamp-3">
-          {item.description[lang]}
-        </p>
+        {item.description[lang] && (
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed line-clamp-3">
+            {item.description[lang]}
+          </p>
+        )}
       </div>
 
       {/* Bottom Area: Clean LTR Link Preview + Large Touch-Friendly Actions */}
@@ -187,6 +193,31 @@ export function AppCard({
             {lang === 'ar' ? 'تفاصيل' : 'Details'}
           </button>
         </div>
+
+        {(onEdit || onDelete) && (
+          <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-violet-50 hover:border-violet-300 text-slate-700 hover:text-violet-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(item)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'حذف' : 'Delete'}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

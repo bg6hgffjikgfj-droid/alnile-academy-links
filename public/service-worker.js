@@ -1,5 +1,5 @@
 /* Rawabeti | My Links — Safe Network-First Service Worker */
-const CACHE_VERSION = 'rawabeti-v7.0.0';
+const CACHE_VERSION = 'rawabeti-v8.0.0';
 const STATIC_CACHE = `rawabeti-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `rawabeti-runtime-${CACHE_VERSION}`;
 

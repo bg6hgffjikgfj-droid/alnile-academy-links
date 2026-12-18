@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, Globe, Share2 } from 'lucide-react';
+import { ArrowDown, Globe, Plus, Share2 } from 'lucide-react';
 import { SITE_INFO } from '../data/links';
 import { Lang } from '../types';
 import { BrandMark } from './BrandMark';
@@ -7,8 +7,10 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeroProps {
   lang: Lang;
+  isAdmin: boolean;
   onToggleLang: () => void;
   onShare: () => void;
+  onAddLink: () => void;
   onInstalled: () => void;
   totalApps: number;
   totalCategories: number;
@@ -18,8 +20,10 @@ interface HeroProps {
 
 export function Hero({
   lang,
+  isAdmin,
   onToggleLang,
   onShare,
+  onAddLink,
   onInstalled,
   totalApps,
   totalCategories,
@@ -90,25 +94,40 @@ export function Hero({
             </p>
 
             {/* Primary & Secondary CTAs */}
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              <a
-                href="#catalog"
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090E1A] font-semibold text-sm sm:text-base transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <span>{lang === 'ar' ? 'استكشاف التطبيقات' : 'Explore Apps'}</span>
-                <ArrowDown className="w-4 h-4" strokeWidth={2.4} />
-              </a>
+            <div className="mt-8 space-y-3.5">
+              <div className="flex flex-wrap items-center gap-3.5">
+                <a
+                  href="#catalog"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090E1A] font-semibold text-sm sm:text-base transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <span>{lang === 'ar' ? 'استكشاف التطبيقات' : 'Explore Apps'}</span>
+                  <ArrowDown className="w-4 h-4" strokeWidth={2.4} />
+                </a>
 
-              <button
-                type="button"
-                onClick={onShare}
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-medium text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              >
-                <Share2 className="w-4 h-4 text-violet-200" strokeWidth={2} />
-                <span>{lang === 'ar' ? 'مشاركة الموقع' : 'Share Site'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onShare}
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-medium text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  <Share2 className="w-4 h-4 text-violet-200" strokeWidth={2} />
+                  <span>{lang === 'ar' ? 'مشاركة الموقع' : 'Share Site'}</span>
+                </button>
 
-              <PWAInstallButton lang={lang} onInstalled={onInstalled} />
+                <PWAInstallButton lang={lang} onInstalled={onInstalled} />
+              </div>
+
+              {isAdmin && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={onAddLink}
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <Plus className="w-5 h-5" strokeWidth={2.5} />
+                    <span>{lang === 'ar' ? 'إضافة روابطي' : 'Add My Links'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 
 export const SESSION_COOKIE_NAME = 'rawabeti_admin_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
-export const MAX_LOGIN_ATTEMPTS = 5;
+export const MAX_LOGIN_ATTEMPTS = 25;
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+export const LOGIN_LOCKOUT_MS = 2 * 60 * 1000; // 2 minutes
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
