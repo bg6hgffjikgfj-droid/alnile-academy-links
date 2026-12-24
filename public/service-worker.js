@@ -1,13 +1,11 @@
 /* Rawabeti | My Links — Safe Network-First Service Worker */
-const CACHE_VERSION = 'rawabeti-v8.0.0';
+const CACHE_VERSION = 'rawabeti-v11.0.0';
 const STATIC_CACHE = `rawabeti-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `rawabeti-runtime-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
-  '/',
   '/offline.html',
   '/manifest.json',
-  '/links.js',
   '/assets/icon.svg',
   '/assets/pwa-192x192.png',
   '/assets/pwa-512x512.png',
@@ -17,6 +15,7 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
@@ -27,7 +26,6 @@ self.addEventListener('install', (event) => {
           )
         )
       )
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -55,16 +53,14 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Only handle same-origin GET requests; never intercept external app links
+  // Only handle same-origin GET requests; never intercept external app or ad scripts
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache live API, Netlify Functions, admin routes/assets, or Vite dev internals
+  // Never cache admin routes/assets or Vite dev internals
   if (
-    url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/.netlify/') ||
     url.pathname === '/admin' ||
     url.pathname.startsWith('/admin/') ||
     url.pathname.startsWith('/admin.') ||
@@ -74,45 +70,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1) HTML Navigation: Network-First so new deployments arrive immediately
-  if (request.mode === 'navigate') {
+  // 1) Live API & Netlify Functions: always Network-Only with no-store (never cached)
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
+
+  // 2) HTML Navigation & index.html: Network-First with no-store (never store stale HTML copies)
+  if (
+    request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html'
+  ) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put('/', copy));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then(
-            (cached) =>
-              cached ||
-              caches.match('/').then((home) => home || caches.match('/offline.html'))
-          )
-        )
+      fetch(request, { cache: 'no-store' }).catch(() => caches.match('/offline.html'))
     );
     return;
   }
 
-  // 2) Dynamic data files (links.js, manifest.json): Network-First so links are never stale
+  // 3) Dynamic data files (links.js, manifest.json): Network-First with no-store
   if (url.pathname === '/links.js' || url.pathname === '/manifest.json') {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request))
+      fetch(request, { cache: 'no-store' }).catch(() => caches.match(request))
     );
     return;
   }
 
-  // 3) Same-origin static assets (CSS/JS/images/icons): Stale-While-Revalidate
+  // 4) Same-origin static assets (hashed CSS/JS/images/icons): Stale-While-Revalidate
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

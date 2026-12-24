@@ -40,6 +40,115 @@ type SortValue = 'default' | 'popular' | 'alpha';
 const FAVORITES_KEY = 'rawabeti_favorites_v1';
 const CLICKS_KEY = 'rawabeti_clicks_v1';
 
+const VALID_APP_ACCENTS = new Set<AppLinkItem['accent']>([
+  'violet',
+  'navy',
+  'emerald',
+  'indigo',
+]);
+
+function normalizeCategoryKey(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+}
+
+function normalizeLocalizedField(
+  raw: unknown,
+  fallback = ''
+): { ar: string; en: string } {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return { ar: trimmed || fallback, en: trimmed || fallback };
+  }
+  if (raw && typeof raw === 'object') {
+    const obj = raw as { ar?: unknown; en?: unknown };
+    const ar = typeof obj.ar === 'string' ? obj.ar.trim() : '';
+    const en = typeof obj.en === 'string' ? obj.en.trim() : '';
+    const resolvedAr = ar || en || fallback;
+    const resolvedEn = en || ar || fallback;
+    return { ar: resolvedAr, en: resolvedEn };
+  }
+  return { ar: fallback, en: fallback };
+}
+
+function stripUrlForDisplay(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}
+
+function normalizeLiveCategories(raw: unknown): CategoryMeta[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (cat): cat is CategoryMeta =>
+        Boolean(cat && typeof cat === 'object' && typeof (cat as CategoryMeta).id === 'string' && (cat as CategoryMeta).id.trim())
+    )
+    .map((cat, idx) => {
+      const id = cat.id.trim();
+      const title = normalizeLocalizedField(cat.title, id);
+      const shortTitle = normalizeLocalizedField(cat.shortTitle, title.ar);
+      const description = normalizeLocalizedField(cat.description, '');
+      const orderLabel = normalizeLocalizedField(cat.orderLabel, String(idx + 1).padStart(2, '0'));
+      return {
+        ...cat,
+        id,
+        title,
+        shortTitle,
+        description,
+        orderLabel,
+        accent: cat.accent || 'violet',
+        kind: cat.kind === 'social' || normalizeCategoryKey(id) === 'social' ? 'social' : 'apps',
+      };
+    });
+}
+
+function normalizeLiveApps(raw: unknown): AppLinkItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is AppLinkItem => {
+      if (!item || typeof item !== 'object') return false;
+      if (item.status === 'hidden') return false;
+      if (isDummyPlaceholderUrl(item.url) || isDummyPlaceholderUrl(item.displayUrl)) return false;
+      return true;
+    })
+    .map((item, idx) => {
+      const safeUrl = typeof item.url === 'string' ? item.url.trim() : '';
+      const rawCat = typeof item.category === 'string' ? item.category.trim() : '';
+      const catKey = normalizeCategoryKey(rawCat);
+      const fallbackCatLabel =
+        catKey === 'ads' ? { ar: 'إعلاناتي', en: 'My Ads' } : { ar: 'تطبيقاتي', en: 'My Apps' };
+      const name = normalizeLocalizedField(item.name, item.id || `link-${idx + 1}`);
+      const description = normalizeLocalizedField(item.description, '');
+      const details = normalizeLocalizedField(item.details, description.ar);
+      const categoryLabel = normalizeLocalizedField(item.categoryLabel, fallbackCatLabel.ar);
+      const displayUrl =
+        typeof item.displayUrl === 'string' && item.displayUrl.trim()
+          ? item.displayUrl.trim()
+          : safeUrl
+            ? stripUrlForDisplay(safeUrl)
+            : '';
+      const accent: AppLinkItem['accent'] = VALID_APP_ACCENTS.has(item.accent)
+        ? item.accent
+        : catKey === 'ads'
+          ? 'emerald'
+          : 'violet';
+      return {
+        ...item,
+        id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `app-${idx + 1}`,
+        category: rawCat || 'apps',
+        name,
+        description,
+        details,
+        categoryLabel,
+        url: safeUrl,
+        displayUrl,
+        accent,
+        icon: item.icon || (catKey === 'ads' ? 'layout' : 'layers'),
+        highlights: Array.isArray(item.highlights) ? item.highlights : [],
+        featured: Boolean(item.featured),
+        isConfigured: item.isConfigured !== false && Boolean(safeUrl),
+      };
+    });
+}
+
 export default function App() {
   const [categories, setCategories] = useState<CategoryMeta[]>(() => CATEGORIES);
   const [apps, setApps] = useState<AppLinkItem[]>(() =>
@@ -96,22 +205,15 @@ export default function App() {
     try {
       const res = await fetch(`/api/public-links?t=${Date.now()}`, {
         cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
       });
       if (!res.ok) return;
       const data = await res.json();
-      if (Array.isArray(data?.categories) && data.categories.length > 0) {
-        setCategories(data.categories);
+      const nextCategories = normalizeLiveCategories(data?.categories);
+      if (nextCategories.length > 0) {
+        setCategories(nextCategories);
       }
       if (Array.isArray(data?.apps)) {
-        const cleanApps = data.apps.filter(
-          (item: AppLinkItem) =>
-            item &&
-            item.status !== 'hidden' &&
-            !isDummyPlaceholderUrl(item.url) &&
-            !isDummyPlaceholderUrl(item.displayUrl)
-        );
-        setApps(cleanApps);
+        setApps(normalizeLiveApps(data.apps));
       }
       if (Array.isArray(data?.socials)) {
         const cleanSocials = data.socials.filter(
@@ -332,19 +434,12 @@ export default function App() {
   };
 
   const applySavedCatalog = (data: { categories?: CategoryMeta[]; apps?: AppLinkItem[] }) => {
-    if (Array.isArray(data?.categories) && data.categories.length > 0) {
-      setCategories(data.categories);
+    const nextCategories = normalizeLiveCategories(data?.categories);
+    if (nextCategories.length > 0) {
+      setCategories(nextCategories);
     }
     if (Array.isArray(data?.apps)) {
-      setApps(
-        data.apps.filter(
-          (item) =>
-            item &&
-            item.status !== 'hidden' &&
-            !isDummyPlaceholderUrl(item.url) &&
-            !isDummyPlaceholderUrl(item.displayUrl)
-        )
-      );
+      setApps(normalizeLiveApps(data.apps));
     }
   };
 
@@ -614,18 +709,61 @@ export default function App() {
     [apps, favorites]
   );
 
+  const socialCategory = useMemo(
+    () =>
+      categories.find(
+        (c) => c.kind === 'social' || normalizeCategoryKey(c.id) === 'social'
+      ) || null,
+    [categories]
+  );
+
+  const appCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) => c.kind !== 'social' && normalizeCategoryKey(c.id) !== 'social'
+      ),
+    [categories]
+  );
+
+  const validAppCategoryKeys = useMemo(
+    () => new Set(appCategories.map((c) => normalizeCategoryKey(c.id))),
+    [appCategories]
+  );
+
+  const primaryAppCategoryKey = appCategories[0]
+    ? normalizeCategoryKey(appCategories[0].id)
+    : 'apps';
+
+  const resolveAppCategoryKey = useCallback(
+    (category: string | undefined): string => {
+      const key = normalizeCategoryKey(category);
+      if (key && validAppCategoryKeys.has(key)) return key;
+      return primaryAppCategoryKey;
+    },
+    [primaryAppCategoryKey, validAppCategoryKeys]
+  );
+
+  const effectiveFilter = useMemo<FilterValue>(() => {
+    if (activeFilter === 'all' || activeFilter === 'favorites') return activeFilter;
+    const filterKey = normalizeCategoryKey(activeFilter);
+    const exists = categories.some((c) => normalizeCategoryKey(c.id) === filterKey);
+    return exists ? activeFilter : 'all';
+  }, [activeFilter, categories]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredApps = useMemo(() => {
+    const filterKey = normalizeCategoryKey(effectiveFilter);
+    const socialKey = socialCategory ? normalizeCategoryKey(socialCategory.id) : 'social';
     const matched = apps.filter((item) => {
-      if (activeFilter === 'favorites' && !validFavorites.includes(item.id)) {
+      if (effectiveFilter === 'favorites' && !validFavorites.includes(item.id)) {
         return false;
       }
       if (
-        activeFilter !== 'all' &&
-        activeFilter !== 'favorites' &&
-        activeFilter !== 'social' &&
-        item.category !== activeFilter
+        effectiveFilter !== 'all' &&
+        effectiveFilter !== 'favorites' &&
+        filterKey !== socialKey &&
+        resolveAppCategoryKey(item.category) !== filterKey
       ) {
         return false;
       }
@@ -652,26 +790,29 @@ export default function App() {
       );
     }
     return matched;
-  }, [activeFilter, apps, clickCounts, lang, normalizedQuery, sortBy, validFavorites]);
+  }, [
+    apps,
+    clickCounts,
+    effectiveFilter,
+    lang,
+    normalizedQuery,
+    resolveAppCategoryKey,
+    socialCategory,
+    sortBy,
+    validFavorites,
+  ]);
 
   const featuredApps = useMemo(() => {
-    if (activeFilter !== 'all' || normalizedQuery) return [];
+    if (effectiveFilter !== 'all' || normalizedQuery) return [];
     return filteredApps.filter((item) => Boolean(item.featured));
-  }, [activeFilter, filteredApps, normalizedQuery]);
-
-  const socialCategory = useMemo(
-    () => categories.find((c) => c.kind === 'social' || c.id === 'social') || null,
-    [categories]
-  );
-
-  const appCategories = useMemo(
-    () => categories.filter((c) => c.kind !== 'social' && c.id !== 'social'),
-    [categories]
-  );
+  }, [effectiveFilter, filteredApps, normalizedQuery]);
 
   const filteredSocials = useMemo(() => {
     if (!socialCategory) return [];
-    if (activeFilter !== 'all' && activeFilter !== socialCategory.id) {
+    if (
+      effectiveFilter !== 'all' &&
+      normalizeCategoryKey(effectiveFilter) !== normalizeCategoryKey(socialCategory.id)
+    ) {
       return [];
     }
     if (!normalizedQuery) return socials;
@@ -683,27 +824,45 @@ export default function App() {
         s.description.ar.toLowerCase().includes(normalizedQuery) ||
         s.description.en.toLowerCase().includes(normalizedQuery)
     );
-  }, [activeFilter, normalizedQuery, socialCategory, socials]);
+  }, [effectiveFilter, normalizedQuery, socialCategory, socials]);
 
   const visibleAppSections = useMemo(() => {
-    if (socialCategory && activeFilter === socialCategory.id) return [];
+    if (
+      socialCategory &&
+      normalizeCategoryKey(effectiveFilter) === normalizeCategoryKey(socialCategory.id)
+    ) {
+      return [];
+    }
+    const filterKey = normalizeCategoryKey(effectiveFilter);
     const mapped = appCategories
       .filter(
         (cat) =>
-          activeFilter === 'all' ||
-          activeFilter === 'favorites' ||
-          cat.id === activeFilter
+          effectiveFilter === 'all' ||
+          effectiveFilter === 'favorites' ||
+          normalizeCategoryKey(cat.id) === filterKey
       )
-      .map((cat) => ({
-        category: cat,
-        items: filteredApps.filter((a) => a.category === cat.id),
-      }));
+      .map((cat) => {
+        const catKey = normalizeCategoryKey(cat.id);
+        return {
+          category: cat,
+          items: filteredApps.filter(
+            (a) => resolveAppCategoryKey(a.category) === catKey
+          ),
+        };
+      });
 
-    if (activeFilter === 'favorites' || normalizedQuery) {
+    if (effectiveFilter === 'favorites' || normalizedQuery) {
       return mapped.filter((group) => group.items.length > 0);
     }
     return mapped;
-  }, [activeFilter, appCategories, filteredApps, normalizedQuery, socialCategory]);
+  }, [
+    appCategories,
+    effectiveFilter,
+    filteredApps,
+    normalizedQuery,
+    resolveAppCategoryKey,
+    socialCategory,
+  ]);
 
   const totalVisibleMatches =
     visibleAppSections.reduce((acc, g) => acc + g.items.length, 0) +

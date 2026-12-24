@@ -53,9 +53,20 @@ if (
     window.location.hostname === '127.0.0.1')
 ) {
   window.addEventListener('load', () => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+
     navigator.serviceWorker
-      .register('/service-worker.js', { scope: '/' })
+      .register('/service-worker.js', { scope: '/', updateViaCache: 'none' })
       .then((registration) => {
+        registration.update().catch(() => undefined);
         if (registration.waiting) {
           window.dispatchEvent(
             new CustomEvent('rawabeti-sw-update', { detail: registration.waiting })
