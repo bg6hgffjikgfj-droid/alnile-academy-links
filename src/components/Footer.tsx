@@ -7,6 +7,8 @@ interface FooterProps {
   lang: Lang;
   categories: CategoryMeta[];
   isAdmin: boolean;
+  currentPath?: string;
+  onNavigate?: (path: string) => void;
   onToggleLang: () => void;
   onShare: () => void;
   onAdminLoginClick: () => void;
@@ -17,11 +19,21 @@ export function Footer({
   lang,
   categories,
   isAdmin,
+  currentPath = '/',
+  onNavigate,
   onToggleLang,
   onShare,
   onAdminLoginClick,
   onLogout,
 }: FooterProps) {
+  const isHome = currentPath === '/' || currentPath === '';
+  const handleRouteClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    onNavigate(path);
+  };
   return (
     <footer className="bg-[#090E1A] text-slate-300 border-t border-white/10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
@@ -73,13 +85,22 @@ export function Footer({
               {categories.map((cat) => (
                 <li key={cat.id}>
                   <a
-                    href={`#${cat.id}`}
+                    href={isHome ? `#${cat.id}` : `/#${cat.id}`}
                     className="text-sm text-slate-300 hover:text-white transition-colors"
                   >
                     {cat.title[lang]}
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/articles"
+                  onClick={(e) => handleRouteClick(e, '/articles')}
+                  className="text-sm text-slate-300 hover:text-white transition-colors"
+                >
+                  {lang === 'ar' ? 'المقالات' : 'Articles'}
+                </a>
+              </li>
             </ul>
           </div>
 

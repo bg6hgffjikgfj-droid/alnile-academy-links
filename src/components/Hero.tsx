@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, Globe, Plus, Share2 } from 'lucide-react';
+import { ArrowDown, BookOpen, Globe, Plus, Share2 } from 'lucide-react';
 import { SITE_INFO } from '../data/links';
 import { Lang } from '../types';
 import { BrandMark } from './BrandMark';
@@ -11,6 +11,7 @@ interface HeroProps {
   onToggleLang: () => void;
   onShare: () => void;
   onAddLink: () => void;
+  onNavigate?: (path: string) => void;
   onInstalled: () => void;
   totalApps: number;
   totalCategories: number;
@@ -24,6 +25,7 @@ export function Hero({
   onToggleLang,
   onShare,
   onAddLink,
+  onNavigate,
   onInstalled,
   totalApps,
   totalCategories,
@@ -102,6 +104,21 @@ export function Hero({
                 >
                   <span>{lang === 'ar' ? 'استكشاف التطبيقات' : 'Explore Apps'}</span>
                   <ArrowDown className="w-4 h-4" strokeWidth={2.4} />
+                </a>
+
+                <a
+                  href="/articles"
+                  onClick={(e) => {
+                    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                      return;
+                    }
+                    e.preventDefault();
+                    onNavigate('/articles');
+                  }}
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm sm:text-base transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  <BookOpen className="w-4 h-4" strokeWidth={2.2} />
+                  <span>{lang === 'ar' ? 'المقالات' : 'Articles'}</span>
                 </a>
 
                 <button

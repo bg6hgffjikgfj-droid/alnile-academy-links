@@ -2,6 +2,7 @@ import {
   DEFAULT_CATEGORIES,
   jsonResponse,
   readCatalogFromBlobs,
+  sortArticlesNewestFirst,
 } from '../lib/storage.mjs';
 
 export default async function handler(req) {
@@ -19,6 +20,7 @@ export default async function handler(req) {
         categories: DEFAULT_CATEGORIES,
         apps: null,
         socials: null,
+        articles: [],
         updatedAt: null,
       });
     }
@@ -27,6 +29,9 @@ export default async function handler(req) {
     const publishedSocials = Array.isArray(catalog.socials)
       ? catalog.socials.filter((item) => item && item.status !== 'hidden')
       : null;
+    const publishedArticles = sortArticlesNewestFirst(
+      (catalog.articles || []).filter((item) => item && item.status !== 'hidden')
+    );
 
     return jsonResponse({
       source: 'blobs',
@@ -34,6 +39,7 @@ export default async function handler(req) {
       categories: catalog.categories || DEFAULT_CATEGORIES,
       apps: publishedApps,
       socials: publishedSocials,
+      articles: publishedArticles,
       updatedAt: catalog.updatedAt || null,
     });
   } catch (err) {

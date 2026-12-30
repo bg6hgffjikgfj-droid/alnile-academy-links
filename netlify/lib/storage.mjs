@@ -93,6 +93,27 @@ export function cleanText(value, maxLen = 400) {
     .slice(0, maxLen);
 }
 
+export function cleanMultilineText(value, maxLen = 50000) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function sortArticlesNewestFirst(articles) {
+  if (!Array.isArray(articles)) return [];
+  return [...articles].sort((a, b) => {
+    const timeA = Date.parse(a?.createdAt || a?.updatedAt || '') || 0;
+    const timeB = Date.parse(b?.createdAt || b?.updatedAt || '') || 0;
+    if (timeB !== timeA) return timeB - timeA;
+    const updA = Date.parse(a?.updatedAt || '') || 0;
+    const updB = Date.parse(b?.updatedAt || '') || 0;
+    return updB - updA;
+  });
+}
+
 export function isSafeHttps(raw) {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
@@ -432,6 +453,73 @@ export function validateAndNormalizeSocial(input, existing = null, fallbackOrder
   };
 }
 
+/**
+ * @param {Record<string, any>} input
+ * @param {Record<string, any> | null} [existing]
+ * @returns {{ article?: Record<string, any>; error?: string }}
+ */
+export function validateAndNormalizeArticle(input, existing = null) {
+  const title = cleanText(input?.title, 160);
+  if (!title) {
+    return { error: 'يرجى إدخال عنوان المقال.' };
+  }
+
+  const content = cleanMultilineText(input?.content, 50000);
+  if (!content) {
+    return { error: 'يرجى إدخال نص المقال.' };
+  }
+
+  const rawImageUrl = cleanText(input?.imageUrl, 500);
+  const imageUrl = rawImageUrl ? cleanImageUrl(rawImageUrl) : '';
+  if (rawImageUrl && !imageUrl) {
+    return {
+      error: 'رابط صورة المقال يجب أن يبدأ بـ https:// أو يكون مساراً محلياً صحيحاً.',
+    };
+  }
+
+  const rawCtaUrl = cleanText(input?.ctaUrl, 500);
+  if (rawCtaUrl && !isSafeHttps(rawCtaUrl)) {
+    return { error: 'رابط الإحالة يجب أن يبدأ بـ https:// فقط.' };
+  }
+  const ctaUrl = rawCtaUrl || '';
+
+  const rawCtaText = cleanText(input?.ctaText, 80);
+  const ctaText = ctaUrl ? rawCtaText || 'افتح الرابط' : rawCtaText;
+
+  const status = input?.status === 'hidden' ? 'hidden' : 'published';
+  const now = new Date().toISOString();
+
+  let id = existing?.id;
+  if (!id) {
+    const requestedId = typeof input?.id === 'string' ? input.id.trim() : '';
+    id =
+      requestedId && SAFE_ID_PATTERN.test(requestedId)
+        ? requestedId
+        : `art-${crypto.randomBytes(5).toString('hex')}`;
+  }
+
+  const createdAt =
+    typeof existing?.createdAt === 'string' && !Number.isNaN(Date.parse(existing.createdAt))
+      ? existing.createdAt
+      : typeof input?.createdAt === 'string' && !Number.isNaN(Date.parse(input.createdAt))
+        ? input.createdAt
+        : now;
+
+  return {
+    article: {
+      id,
+      title,
+      imageUrl: imageUrl || undefined,
+      content,
+      ctaUrl: ctaUrl || undefined,
+      ctaText: ctaUrl ? ctaText : ctaText || undefined,
+      status,
+      createdAt,
+      updatedAt: now,
+    },
+  };
+}
+
 export function getRawabetiStore() {
   return getStore({ name: BLOBS_STORE_NAME, consistency: 'strong' });
 }
@@ -476,11 +564,19 @@ export async function readCatalogFromBlobs() {
           )
         )
       : [];
+    const articles = Array.isArray(data.articles)
+      ? sortArticlesNewestFirst(
+          data.articles.filter(
+            (art) => art && typeof art === 'object' && typeof art.id === 'string' && SAFE_ID_PATTERN.test(art.id)
+          )
+        )
+      : [];
     return {
       initialized: true,
       categories,
       apps,
       socials,
+      articles,
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
     };
   }
@@ -504,6 +600,7 @@ export async function readCatalogFromBlobs() {
           }))
       ),
       socials: [],
+      articles: [],
       updatedAt: new Date().toISOString(),
     };
   }
@@ -521,6 +618,7 @@ export async function writeCatalogToBlobs(catalog) {
     ),
     apps: reindexItems(Array.isArray(catalog?.apps) ? catalog.apps : []),
     socials: Array.isArray(catalog?.socials) ? reindexItems(catalog.socials) : null,
+    articles: sortArticlesNewestFirst(Array.isArray(catalog?.articles) ? catalog.articles : []),
     updatedAt: new Date().toISOString(),
   };
   await store.setJSON(CATALOG_KEY, normalized);

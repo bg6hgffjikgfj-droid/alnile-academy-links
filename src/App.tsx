@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Heart, Search, X } from 'lucide-react';
 import { AppCard } from './components/AppCard';
 import { AppDetailModal } from './components/AppDetailModal';
+import { ArticleDetailPage } from './components/ArticleDetailPage';
+import { ArticlesListPage } from './components/ArticlesListPage';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -25,7 +27,14 @@ import {
   SITE_INFO,
   SOCIAL_LINKS,
 } from './data/links';
-import { AppLinkItem, CategoryId, CategoryMeta, Lang, SocialLinkItem } from './types';
+import {
+  AppLinkItem,
+  ArticleItem,
+  CategoryId,
+  CategoryMeta,
+  Lang,
+  SocialLinkItem,
+} from './types';
 import {
   getSafeLinkHref,
   loadClickCounts,
@@ -33,6 +42,7 @@ import {
   saveClickCounts,
   saveStringArray,
 } from './utils/security';
+import { buildArticleExcerpt, updateDocumentSeo } from './utils/seo';
 
 type FilterValue = 'all' | 'favorites' | CategoryId;
 type SortValue = 'default' | 'popular' | 'alpha';
@@ -149,7 +159,15 @@ function normalizeLiveApps(raw: unknown): AppLinkItem[] {
     });
 }
 
+function normalizePathname(raw: string): string {
+  const cleaned = (raw || '/').split('?')[0].split('#')[0].replace(/\/+$/, '');
+  return cleaned || '/';
+}
+
 export default function App() {
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? normalizePathname(window.location.pathname) : '/'
+  );
   const [categories, setCategories] = useState<CategoryMeta[]>(() => CATEGORIES);
   const [apps, setApps] = useState<AppLinkItem[]>(() =>
     APP_LINKS.filter((item) => item.status !== 'hidden')
@@ -157,6 +175,8 @@ export default function App() {
   const [socials, setSocials] = useState<SocialLinkItem[]>(() =>
     SOCIAL_LINKS.filter((item) => item.status !== 'hidden')
   );
+  const [articles, setArticles] = useState<ArticleItem[]>([]);
+  const [articlesLoading, setArticlesLoading] = useState(true);
   const [lang, setLang] = useState<Lang>('ar');
   const [activeFilter, setActiveFilter] = useState<FilterValue>('all');
   const [sortBy, setSortBy] = useState<SortValue>('default');
@@ -225,8 +245,20 @@ export default function App() {
         );
         setSocials(cleanSocials);
       }
+      if (Array.isArray(data?.articles)) {
+        const cleanArticles = (data.articles as ArticleItem[])
+          .filter((item) => item && typeof item.id === 'string' && item.status !== 'hidden')
+          .sort((a, b) => {
+            const ta = Date.parse(a.createdAt || a.updatedAt || '') || 0;
+            const tb = Date.parse(b.createdAt || b.updatedAt || '') || 0;
+            return tb - ta;
+          });
+        setArticles(cleanArticles);
+      }
     } catch {
       // Static fallback (public/links.js) stays active when offline or on pure static hosts
+    } finally {
+      setArticlesLoading(false);
     }
   }, []);
 
@@ -294,26 +326,94 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
-  // Dynamic canonical & og:url sync when deployed to any domain
+  // Sync SPA pathname with browser Back/Forward
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const currentUrl = window.location.origin + window.location.pathname;
-    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.rel = 'canonical';
-      document.head.appendChild(canonical);
-    }
-    canonical.href = currentUrl;
-
-    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-    if (!ogUrl) {
-      ogUrl = document.createElement('meta');
-      ogUrl.setAttribute('property', 'og:url');
-      document.head.appendChild(ogUrl);
-    }
-    ogUrl.content = currentUrl;
+    const onPopState = () => {
+      setCurrentPath(normalizePathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  const handleNavigate = useCallback((path: string) => {
+    if (typeof window === 'undefined') return;
+    const nextPath = normalizePathname(path);
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    setCurrentPath(nextPath);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const isArticlesListRoute = currentPath === '/articles';
+  const articleDetailMatch = currentPath.match(/^\/articles\/([^/]+)$/);
+  const activeArticleId = articleDetailMatch
+    ? (() => {
+        try {
+          return decodeURIComponent(articleDetailMatch[1]);
+        } catch {
+          return articleDetailMatch[1];
+        }
+      })()
+    : null;
+  const activeArticle = useMemo(
+    () =>
+      activeArticleId
+        ? articles.find((item) => item.id === activeArticleId) || null
+        : null,
+    [activeArticleId, articles]
+  );
+
+  // Dynamic per-page SEO & Open Graph sync when navigating client-side
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const origin = window.location.origin;
+
+    if (isArticlesListRoute) {
+      updateDocumentSeo({
+        title: lang === 'ar' ? 'المقالات | روابطي' : 'Articles | Rawabeti',
+        description:
+          lang === 'ar'
+            ? 'اقرأ أحدث المقالات والشروحات المنشورة في منصة روابطي.'
+            : 'Read the latest published articles and guides on Rawabeti.',
+        url: `${origin}/articles`,
+        ogType: 'website',
+      });
+      return;
+    }
+
+    if (activeArticleId) {
+      if (activeArticle) {
+        updateDocumentSeo({
+          title: `${activeArticle.title} | ${lang === 'ar' ? 'روابطي' : 'Rawabeti'}`,
+          description:
+            buildArticleExcerpt(activeArticle.content, 155) || activeArticle.title,
+          url: `${origin}/articles/${encodeURIComponent(activeArticle.id)}`,
+          imageUrl: activeArticle.imageUrl,
+          ogType: 'article',
+        });
+      } else if (!articlesLoading) {
+        updateDocumentSeo({
+          title: lang === 'ar' ? 'المقال غير موجود | روابطي' : 'Article not found | Rawabeti',
+          description:
+            lang === 'ar'
+              ? 'المقال المطلوب غير متاح أو تم إخفاؤه.'
+              : 'The requested article is unavailable or hidden.',
+          url: `${origin}${currentPath}`,
+          robots: 'noindex, nofollow',
+        });
+      }
+      return;
+    }
+
+    updateDocumentSeo({
+      title: `${SITE_INFO.brandAr} | جميع تطبيقاتي وروابطي في مكان واحد`,
+      description: SITE_INFO.heroDescription[lang],
+      url: `${origin}/`,
+      ogType: 'website',
+    });
+  }, [activeArticle, activeArticleId, articlesLoading, currentPath, isArticlesListRoute, lang]);
 
   // Listen for Service Worker update notifications
   useEffect(() => {
@@ -889,6 +989,8 @@ export default function App() {
         lang={lang}
         categories={categories}
         isAdmin={isAdmin}
+        currentPath={currentPath}
+        onNavigate={handleNavigate}
         onShare={handleShareSite}
         onAddLink={handleOpenAddLink}
         onLogout={handleAdminLogout}
@@ -902,6 +1004,45 @@ export default function App() {
         />
       )}
 
+      {isArticlesListRoute ? (
+        <main className="flex-1 flex flex-col">
+          <ArticlesListPage
+            articles={articles}
+            loading={articlesLoading}
+            lang={lang}
+            onNavigate={handleNavigate}
+          />
+        </main>
+      ) : activeArticleId ? (
+        <main className="flex-1 flex flex-col">
+          <ArticleDetailPage
+            article={activeArticle}
+            loading={articlesLoading}
+            lang={lang}
+            onNavigate={handleNavigate}
+            onShareArticle={async (art) => {
+              const shareUrl = `${window.location.origin}/articles/${encodeURIComponent(art.id)}`;
+              if (navigator.share) {
+                try {
+                  await navigator.share({
+                    title: art.title,
+                    text: buildArticleExcerpt(art.content, 140),
+                    url: shareUrl,
+                  });
+                  return;
+                } catch (err) {
+                  if ((err as DOMException)?.name === 'AbortError') return;
+                }
+              }
+              showToast(
+                lang === 'ar'
+                  ? 'يمكنك مشاركة رابط المقال من شريط المتصفح.'
+                  : 'You can share the article URL from the address bar.'
+              );
+            }}
+          />
+        </main>
+      ) : (
       <main className="flex-1">
         <Hero
           lang={lang}
@@ -909,6 +1050,7 @@ export default function App() {
           onToggleLang={toggleLang}
           onShare={handleShareSite}
           onAddLink={handleOpenAddLink}
+          onNavigate={handleNavigate}
           onInstalled={() =>
             showToast(
               lang === 'ar'
@@ -1184,11 +1326,14 @@ export default function App() {
           )}
         </div>
       </main>
+      )}
 
       <Footer
         lang={lang}
         categories={categories}
         isAdmin={isAdmin}
+        currentPath={currentPath}
+        onNavigate={handleNavigate}
         onToggleLang={toggleLang}
         onShare={handleShareSite}
         onAdminLoginClick={handleOpenAdminLogin}

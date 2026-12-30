@@ -12,6 +12,31 @@
   status = 200
 
 [[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/sitemap"
+  status = 200
+
+[[redirects]]
+  from = "/robots.txt"
+  to = "/.netlify/functions/robots"
+  status = 200
+
+[[redirects]]
+  from = "/articles"
+  to = "/.netlify/functions/article-page"
+  status = 200
+
+[[redirects]]
+  from = "/articles/"
+  to = "/.netlify/functions/article-page"
+  status = 200
+
+[[redirects]]
+  from = "/articles/*"
+  to = "/.netlify/functions/article-page"
+  status = 200
+
+[[redirects]]
   from = "/admin"
   to = "/admin.html"
   status = 200

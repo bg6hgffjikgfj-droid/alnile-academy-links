@@ -10,8 +10,10 @@ import {
   jsonResponse,
   readCatalogFromBlobs,
   sanitizeSeedId,
+  sortArticlesNewestFirst,
   sortByOrder,
   validateAndNormalizeApp,
+  validateAndNormalizeArticle,
   validateAndNormalizeCategory,
   validateAndNormalizeSocial,
   writeCatalogToBlobs,
@@ -19,12 +21,18 @@ import {
 
 async function loadWorkingCatalog() {
   const existing = await readCatalogFromBlobs();
-  if (existing) return existing;
+  if (existing) {
+    return {
+      ...existing,
+      articles: Array.isArray(existing.articles) ? existing.articles : [],
+    };
+  }
   return {
     initialized: false,
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     apps: [],
     socials: null,
+    articles: [],
     updatedAt: null,
   };
 }
@@ -43,6 +51,7 @@ export default async function handler(req) {
         categories: catalog?.categories || DEFAULT_CATEGORIES,
         apps: catalog?.apps || [],
         socials: catalog?.socials ?? null,
+        articles: sortArticlesNewestFirst(catalog?.articles || []),
         updatedAt: catalog?.updatedAt || null,
       });
     }
@@ -307,6 +316,57 @@ export default async function handler(req) {
         const saved = await writeCatalogToBlobs({
           ...catalog,
           socials: nextSocials,
+        });
+        return jsonResponse(saved);
+      }
+
+      return jsonResponse({ error: 'Method not allowed' }, 405);
+    }
+
+    // 3.5) Articles CRUD (same auth + CSRF protection as links)
+    if (entity === 'article') {
+      const currentArticles = Array.isArray(catalog.articles) ? catalog.articles : [];
+
+      if (req.method === 'POST') {
+        const res = validateAndNormalizeArticle(body?.article ?? body, null);
+        if (res.error) return jsonResponse({ error: res.error }, 400);
+        const saved = await writeCatalogToBlobs({
+          ...catalog,
+          articles: sortArticlesNewestFirst([res.article, ...currentArticles]),
+        });
+        return jsonResponse({ article: res.article, ...saved }, 201);
+      }
+
+      if (req.method === 'PUT') {
+        const incoming = body?.article ?? body;
+        const targetId = typeof incoming?.id === 'string' ? incoming.id : '';
+        const existing = currentArticles.find((art) => art.id === targetId);
+        if (!existing) return jsonResponse({ error: 'المقال غير موجود.' }, 404);
+
+        const res = validateAndNormalizeArticle(
+          { ...existing, ...incoming, id: existing.id },
+          existing
+        );
+        if (res.error) return jsonResponse({ error: res.error }, 400);
+        const saved = await writeCatalogToBlobs({
+          ...catalog,
+          articles: sortArticlesNewestFirst(
+            currentArticles.map((art) => (art.id === existing.id ? res.article : art))
+          ),
+        });
+        return jsonResponse({ article: res.article, ...saved });
+      }
+
+      if (req.method === 'DELETE') {
+        const targetId = typeof body?.id === 'string' ? body.id : '';
+        if (!targetId) return jsonResponse({ error: 'معرّف المقال مطلوب للحذف.' }, 400);
+        const nextArticles = currentArticles.filter((art) => art.id !== targetId);
+        if (nextArticles.length === currentArticles.length) {
+          return jsonResponse({ error: 'المقال غير موجود.' }, 404);
+        }
+        const saved = await writeCatalogToBlobs({
+          ...catalog,
+          articles: nextArticles,
         });
         return jsonResponse(saved);
       }

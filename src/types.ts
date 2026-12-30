@@ -83,3 +83,16 @@ export interface SocialLinkItem {
   status?: AppStatus;
   order?: number;
 }
+
+export interface ArticleItem {
+  id: string;
+  title: string;
+  imageUrl?: string;
+  content: string;
+  ctaUrl?: string;
+  ctaText?: string;
+  status: AppStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+

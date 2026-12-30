@@ -7,6 +7,8 @@ interface HeaderProps {
   lang: Lang;
   categories: CategoryMeta[];
   isAdmin: boolean;
+  currentPath?: string;
+  onNavigate?: (path: string) => void;
   onShare: () => void;
   onAddLink: () => void;
   onLogout: () => void;
@@ -16,22 +18,40 @@ export function Header({
   lang,
   categories,
   isAdmin,
+  currentPath = '/',
+  onNavigate,
   onShare,
   onAddLink,
   onLogout,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const isHome = currentPath === '/' || currentPath === '';
+  const isArticles = currentPath === '/articles' || currentPath.startsWith('/articles/');
 
   const handleNavClick = () => {
     setMobileOpen(false);
   };
+
+  const handleRouteClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    setMobileOpen(false);
+    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    onNavigate(path);
+  };
+
+  const getSectionHref = (id: string) => (isHome ? `#${id}` : `/#${id}`);
 
   return (
     <header className="sticky top-0 z-40 h-16 bg-[#0B1120]/90 backdrop-blur-md border-b border-white/10">
       <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
-          href="#top"
+          href={isHome ? '#top' : '/'}
+          onClick={(e) => {
+            if (!isHome) handleRouteClick(e, '/');
+          }}
           className="inline-flex items-center gap-2.5 text-white font-display font-bold text-lg whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg"
         >
           <BrandMark className="w-8 h-8 shrink-0" />
@@ -46,12 +66,23 @@ export function Header({
           {categories.map((cat) => (
             <a
               key={cat.id}
-              href={`#${cat.id}`}
+              href={getSectionHref(cat.id)}
               className="text-sm font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-sm"
             >
               {cat.shortTitle[lang]}
             </a>
           ))}
+          <a
+            href="/articles"
+            onClick={(e) => handleRouteClick(e, '/articles')}
+            className={`text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-1 border-b focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-sm ${
+              isArticles
+                ? 'text-white border-emerald-400'
+                : 'text-slate-300 hover:text-white border-transparent hover:border-emerald-400'
+            }`}
+          >
+            {lang === 'ar' ? 'المقالات' : 'Articles'}
+          </a>
         </nav>
 
         {/* Zone 3: Share action + admin actions when signed in + mobile menu button */}
@@ -109,7 +140,7 @@ export function Header({
             {categories.map((cat) => (
               <a
                 key={cat.id}
-                href={`#${cat.id}`}
+                href={getSectionHref(cat.id)}
                 onClick={handleNavClick}
                 className="flex items-center justify-between min-h-[44px] px-3 py-2.5 rounded-lg text-base font-medium text-slate-100 hover:bg-white/10 transition-colors"
               >
@@ -117,6 +148,18 @@ export function Header({
                 <span className="text-xs text-slate-400">{cat.orderLabel[lang]}</span>
               </a>
             ))}
+            <a
+              href="/articles"
+              onClick={(e) => handleRouteClick(e, '/articles')}
+              className={`flex items-center justify-between min-h-[44px] px-3 py-2.5 rounded-lg text-base font-medium transition-colors ${
+                isArticles
+                  ? 'bg-white/15 text-emerald-300'
+                  : 'text-slate-100 hover:bg-white/10'
+              }`}
+            >
+              <span>{lang === 'ar' ? 'المقالات' : 'Articles'}</span>
+              <span className="text-xs text-slate-400">{lang === 'ar' ? 'جديد' : 'Blog'}</span>
+            </a>
             <button
               type="button"
               onClick={() => {

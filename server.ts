@@ -23,11 +23,21 @@ import {
   DEFAULT_CATEGORIES,
   isDummyExampleUrl,
   sanitizeSeedId,
+  sortArticlesNewestFirst,
   sortByOrder,
   validateAndNormalizeApp,
+  validateAndNormalizeArticle,
   validateAndNormalizeCategory,
   validateAndNormalizeSocial,
 } from './netlify/lib/storage.mjs';
+import {
+  generateRobotsTxt,
+  generateSitemapXml,
+  injectArticleMetaTags,
+  injectArticlesListMetaTags,
+  injectNotFoundArticleMetaTags,
+  resolveBaseUrl,
+} from './netlify/lib/seo.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,6 +51,7 @@ interface PreviewCatalog {
   categories: Record<string, unknown>[];
   apps: Record<string, unknown>[];
   socials: Record<string, unknown>[] | null;
+  articles: Record<string, unknown>[];
   updatedAt: string;
 }
 
@@ -54,6 +65,7 @@ function getWorkingCatalog(): PreviewCatalog {
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     apps: [],
     socials: null,
+    articles: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -62,6 +74,7 @@ function savePreviewCatalog(next: {
   categories: Record<string, unknown>[];
   apps: Record<string, unknown>[];
   socials: Record<string, unknown>[] | null;
+  articles?: Record<string, unknown>[];
 }): PreviewCatalog {
   previewCatalog = {
     categories: sortByOrder(next.categories).map((c, idx) => ({ ...c, order: idx })),
@@ -69,6 +82,9 @@ function savePreviewCatalog(next: {
     socials: Array.isArray(next.socials)
       ? sortByOrder(next.socials).map((s, idx) => ({ ...s, order: idx }))
       : null,
+    articles: sortArticlesNewestFirst(
+      Array.isArray(next.articles) ? next.articles : previewCatalog?.articles || []
+    ),
     updatedAt: new Date().toISOString(),
   };
   return previewCatalog;
@@ -107,7 +123,26 @@ async function startServer() {
     return res.status(404).send('admin.html not found');
   });
 
-  // Public API: GET /api/public-links (published categories, apps, socials)
+  // Dynamic /sitemap.xml (homepage, /articles, and all published articles)
+  app.get('/sitemap.xml', (req, res) => {
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    const publishedArticles = sortArticlesNewestFirst(
+      (previewCatalog?.articles || []).filter((item) => item && item.status !== 'hidden')
+    );
+    const baseUrl = resolveBaseUrl(req);
+    return res.status(200).send(generateSitemapXml(publishedArticles, baseUrl));
+  });
+
+  // Dynamic /robots.txt
+  app.get('/robots.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    const baseUrl = resolveBaseUrl(req);
+    return res.status(200).send(generateRobotsTxt(baseUrl));
+  });
+
+  // Public API: GET /api/public-links (published categories, apps, socials, articles)
   app.get('/api/public-links', (_req, res) => {
     setNoCache(res);
     if (!previewCatalog) {
@@ -117,6 +152,7 @@ async function startServer() {
         categories: DEFAULT_CATEGORIES,
         apps: null,
         socials: null,
+        articles: [],
         updatedAt: null,
       });
     }
@@ -128,6 +164,9 @@ async function startServer() {
       socials: Array.isArray(previewCatalog.socials)
         ? previewCatalog.socials.filter((item) => item.status !== 'hidden')
         : null,
+      articles: sortArticlesNewestFirst(
+        (previewCatalog.articles || []).filter((item) => item.status !== 'hidden')
+      ),
       updatedAt: previewCatalog.updatedAt,
     });
   });
@@ -257,6 +296,7 @@ async function startServer() {
         categories: previewCatalog?.categories || DEFAULT_CATEGORIES,
         apps: previewCatalog?.apps || [],
         socials: previewCatalog?.socials ?? null,
+        articles: sortArticlesNewestFirst(previewCatalog?.articles || []),
         updatedAt: previewCatalog?.updatedAt || null,
       });
     }
@@ -496,6 +536,51 @@ async function startServer() {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
+    // Articles CRUD (same auth + CSRF protection as links)
+    if (entity === 'article') {
+      const currentArticles = Array.isArray(catalog.articles) ? catalog.articles : [];
+      if (req.method === 'POST') {
+        const result = validateAndNormalizeArticle(body.article ?? body, null);
+        if (result.error) return res.status(400).json({ error: result.error });
+        const saved = savePreviewCatalog({
+          ...catalog,
+          articles: sortArticlesNewestFirst([result.article!, ...currentArticles]),
+        });
+        return res.status(201).json({ article: result.article, initialized: true, ...saved });
+      }
+
+      if (req.method === 'PUT') {
+        const incoming = body.article ?? body;
+        const targetId = typeof incoming?.id === 'string' ? incoming.id : '';
+        const existing = currentArticles.find((art) => art.id === targetId);
+        if (!existing) return res.status(404).json({ error: 'المقال غير موجود.' });
+        const result = validateAndNormalizeArticle(
+          { ...existing, ...incoming, id: existing.id },
+          existing
+        );
+        if (result.error) return res.status(400).json({ error: result.error });
+        const saved = savePreviewCatalog({
+          ...catalog,
+          articles: sortArticlesNewestFirst(
+            currentArticles.map((art) => (art.id === existing.id ? result.article! : art))
+          ),
+        });
+        return res.json({ article: result.article, initialized: true, ...saved });
+      }
+
+      if (req.method === 'DELETE') {
+        const targetId = typeof body.id === 'string' ? body.id : '';
+        if (!targetId) return res.status(400).json({ error: 'معرّف المقال مطلوب للحذف.' });
+        const nextArticles = currentArticles.filter((art) => art.id !== targetId);
+        if (nextArticles.length === currentArticles.length) {
+          return res.status(404).json({ error: 'المقال غير موجود.' });
+        }
+        const saved = savePreviewCatalog({ ...catalog, articles: nextArticles });
+        return res.json({ initialized: true, ...saved });
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+
     // Apps CRUD
     if (req.method === 'POST') {
       const result = validateAndNormalizeApp(
@@ -562,11 +647,63 @@ async function startServer() {
     return res.status(405).json({ error: 'Method not allowed' });
   });
 
+  async function loadBaseHtml(reqUrl: string, viteInstance: Awaited<ReturnType<typeof createViteServer>> | null): Promise<string> {
+    if (!isProd && viteInstance) {
+      const raw = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+      return viteInstance.transformIndexHtml(reqUrl, raw);
+    }
+    const distIndex = path.resolve(__dirname, 'dist', 'index.html');
+    return fs.existsSync(distIndex) ? fs.readFileSync(distIndex, 'utf-8') : '';
+  }
+
+  let vite: Awaited<ReturnType<typeof createViteServer>> | null = null;
   if (!isProd) {
-    const vite = await createViteServer({
+    vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+  }
+
+  // Server-injected SEO meta tags for /articles and /articles/:id
+  app.get(['/articles', '/articles/'], async (req, res, next) => {
+    try {
+      const template = await loadBaseHtml(req.originalUrl, vite);
+      if (!template) return next();
+      const baseUrl = resolveBaseUrl(req);
+      const html = injectArticlesListMetaTags(template, baseUrl);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      return res.status(200).send(html);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  app.get('/articles/:id', async (req, res, next) => {
+    try {
+      const template = await loadBaseHtml(req.originalUrl, vite);
+      if (!template) return next();
+      const baseUrl = resolveBaseUrl(req);
+      const articleId = String(req.params.id || '').trim();
+      const article = (previewCatalog?.articles || []).find(
+        (art) => art && art.id === articleId && art.status !== 'hidden'
+      );
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (!article) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        return res
+          .status(404)
+          .send(injectNotFoundArticleMetaTags(template, baseUrl, articleId));
+      }
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      return res.status(200).send(injectArticleMetaTags(template, article, baseUrl));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  if (!isProd && vite) {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
