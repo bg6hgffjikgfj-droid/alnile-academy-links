@@ -125,6 +125,12 @@ export function ArticleDetailPage({
             {article.title}
           </h1>
 
+          {article.description?.trim() && (
+            <p className="mt-3 text-base sm:text-lg text-slate-200/90 leading-relaxed max-w-2xl">
+              {article.description.trim()}
+            </p>
+          )}
+
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -132,7 +138,7 @@ export function ArticleDetailPage({
               className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-sm font-medium transition-colors cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-emerald-300" />
-              <span>{lang === 'ar' ? 'مشاركة المقال' : 'Share Article'}</span>
+              <span>{lang === 'ar' ? 'مشاركة' : 'Share'}</span>
             </button>
           </div>
         </div>

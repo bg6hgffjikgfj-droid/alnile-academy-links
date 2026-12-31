@@ -254,8 +254,9 @@ export function injectArticleMetaTags(
   const url = `${baseUrl}/articles/${encodeURIComponent(article.id)}`;
   const rawTitle = String(article.title || 'مقال').trim();
   const title = `${rawTitle} | روابطي`;
+  const customDesc = String(article.description || '').trim();
   const description =
-    buildExcerpt(article.content, 155) || `اقرأ مقال "${rawTitle}" على منصة روابطي.`;
+    customDesc || buildExcerpt(article.content, 155) || `اقرأ مقال "${rawTitle}" على منصة روابطي.`;
   const imageUrl = resolveAbsoluteImageUrl(article.imageUrl, baseUrl);
 
   return injectSeoMeta(htmlTemplate, {

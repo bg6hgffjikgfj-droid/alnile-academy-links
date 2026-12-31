@@ -1,5 +1,9 @@
 import { AppLinkItem, CategoryMeta, SocialLinkItem } from '../types';
 import { isSafeHttpsUrl, isSafeMailtoUrl, sanitizePlainText } from '../utils/security';
+import {
+  DEFAULT_APPS as SHARED_DEFAULT_APPS,
+  DEFAULT_CATEGORIES as SHARED_DEFAULT_CATEGORIES,
+} from '../../shared/defaultCatalog';
 
 export interface SiteInfo {
   brandAr: string;
@@ -45,36 +49,12 @@ const DEFAULT_SITE_INFO: SiteInfo = {
   copyrightYear: '2026',
 };
 
-const DEFAULT_CATEGORIES: CategoryMeta[] = [
-  {
-    id: 'apps',
-    orderLabel: { ar: 'أولاً', en: '01' },
-    title: { ar: 'تطبيقاتي', en: 'My Apps' },
-    shortTitle: { ar: 'تطبيقاتي', en: 'My Apps' },
-    description: {
-      ar: 'روابط تطبيقاتي الحقيقية ومشاريعي المباشرة في مكان واحد.',
-      en: 'Direct links to my real apps and live projects in one place.',
-    },
-    accent: 'violet',
-    kind: 'apps',
-    order: 0,
-  },
-  {
-    id: 'ads',
-    orderLabel: { ar: 'ثانياً', en: '02' },
-    title: { ar: 'إعلاناتي', en: 'My Ads' },
-    shortTitle: { ar: 'إعلاناتي', en: 'My Ads' },
-    description: {
-      ar: 'روابط إعلاناتي والعروض المنشورة حالياً.',
-      en: 'Links to my current ads and featured promotions.',
-    },
-    accent: 'emerald',
-    kind: 'apps',
-    order: 1,
-  },
-];
+const DEFAULT_CATEGORIES: CategoryMeta[] = SHARED_DEFAULT_CATEGORIES.map((c) => ({ ...c }));
 
-export const DEFAULT_APPS: AppLinkItem[] = [];
+export const DEFAULT_APPS: AppLinkItem[] = SHARED_DEFAULT_APPS.map((a) => ({
+  ...a,
+  highlights: [...a.highlights],
+}));
 
 export const DEFAULT_SOCIALS: SocialLinkItem[] = [];
 

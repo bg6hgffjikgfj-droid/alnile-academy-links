@@ -583,7 +583,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
           {requiresSetup && (
             <div className="mb-5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 leading-relaxed">
               لم يتم تعيين <code dir="ltr" className="font-mono font-semibold">ADMIN_PASSWORD</code> بعد.
-              يمكنك إعداد كلمة مرور الإدارة الآن لمرة واحدة، أو ضبطها عبر متغيرات البيئة في Cloudflare.
+              يمكنك إعداد كلمة مرور الإدارة الآن لمرة واحدة، أو ضبطها عبر متغيرات البيئة في Netlify.
             </div>
           )}
 

@@ -21,6 +21,8 @@ import {
   ArticleRecord,
   CatalogData,
   CategoryRecord,
+  cleanText,
+  DEFAULT_APPS,
   DEFAULT_CATEGORIES,
   isDummyExampleUrl,
   normalizeStoredCatalog,
@@ -100,6 +102,24 @@ async function resolveSessionSecret(store: StorageBackend): Promise<string> {
   return secret;
 }
 
+function cloneDefaultApps(): AppRecord[] {
+  return DEFAULT_APPS.map((a) => ({
+    ...a,
+    highlights: [...a.highlights],
+  }));
+}
+
+function buildDefaultCatalog(): CatalogData {
+  return {
+    initialized: false,
+    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
+    apps: cloneDefaultApps(),
+    socials: null,
+    articles: [],
+    updatedAt: null,
+  };
+}
+
 async function readCatalog(store: StorageBackend): Promise<CatalogData | null> {
   const data = await store.getJson<Record<string, any>>(KV_KEYS.CATALOG);
   if (data) return normalizeStoredCatalog(data, null);
@@ -156,14 +176,14 @@ export async function handlePublicLinks(req: Request, store: StorageBackend): Pr
         source: 'seed',
         initialized: false,
         categories: DEFAULT_CATEGORIES,
-        apps: null,
-        socials: null,
+        apps: cloneDefaultApps(),
+        socials: [],
         articles: [],
         updatedAt: null,
       });
     }
     return jsonResponse({
-      source: 'kv',
+      source: 'blobs',
       initialized: true,
       categories: catalog.categories || DEFAULT_CATEGORIES,
       apps: (catalog.apps || []).filter((item) => item && item.status !== 'hidden'),
@@ -188,10 +208,10 @@ export async function handleLegacyApps(req: Request, store: StorageBackend): Pro
   try {
     const catalog = await readCatalog(store);
     if (!catalog) {
-      return jsonResponse({ source: 'seed', apps: null });
+      return jsonResponse({ source: 'seed', apps: cloneDefaultApps() });
     }
     return jsonResponse({
-      source: 'kv',
+      source: 'blobs',
       apps: (catalog.apps || []).filter((item) => item && item.status !== 'hidden'),
       updatedAt: catalog.updatedAt || null,
     });
@@ -264,7 +284,7 @@ export async function handleAdminLogin(req: Request, store: StorageBackend): Pro
         return jsonResponse(
           {
             error:
-              'كلمة المرور الإدارية مضبوطة عبر متغيرات البيئة (ADMIN_PASSWORD). عدّلها من إعدادات Cloudflare.',
+              'كلمة المرور الإدارية مضبوطة عبر متغيرات البيئة (ADMIN_PASSWORD). عدّلها من إعدادات Netlify.',
           },
           403
         );
@@ -474,7 +494,7 @@ export async function handleAdminManageLinks(req: Request, store: StorageBackend
       return jsonResponse({
         initialized: catalog !== null,
         categories: catalog?.categories || DEFAULT_CATEGORIES,
-        apps: catalog?.apps || [],
+        apps: catalog?.apps || cloneDefaultApps(),
         socials: catalog?.socials ?? null,
         articles: sortArticlesNewestFirst(catalog?.articles || []),
         updatedAt: catalog?.updatedAt || null,
@@ -491,14 +511,7 @@ export async function handleAdminManageLinks(req: Request, store: StorageBackend
     }
 
     const existingCatalog = await readCatalog(store);
-    const catalog: CatalogData = existingCatalog || {
-      initialized: false,
-      categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
-      apps: [],
-      socials: null,
-      articles: [],
-      updatedAt: null,
-    };
+    const catalog: CatalogData = existingCatalog || buildDefaultCatalog();
 
     const entity = body.entity || 'app';
 
@@ -881,6 +894,115 @@ export async function handleAdminManageLinks(req: Request, store: StorageBackend
   } catch (err) {
     console.error('/api/admin-manage-links error:', err);
     return jsonResponse({ error: 'حدث خطأ أثناء حفظ البيانات.' }, 500);
+  }
+}
+
+export async function handleArticlesApi(
+  req: Request,
+  store: StorageBackend,
+  routeArticleId = ''
+): Promise<Response> {
+  try {
+    const cleanRouteId = cleanText(routeArticleId, 80);
+
+    if (req.method === 'GET') {
+      const catalog = await readCatalog(store);
+      const published = sortArticlesNewestFirst(
+        (catalog?.articles || []).filter((art) => art && art.status !== 'hidden')
+      );
+
+      if (cleanRouteId) {
+        const found = published.find((art) => art.id === cleanRouteId);
+        if (!found) {
+          return jsonResponse({ error: 'المقال غير موجود.' }, 404);
+        }
+        return jsonResponse({ ok: true, article: found });
+      }
+
+      return jsonResponse({
+        ok: true,
+        articles: published,
+        updatedAt: catalog?.updatedAt || null,
+      });
+    }
+
+    const secret = await resolveSessionSecret(store);
+    if (!(await isAuthorizedRequest(req, secret))) {
+      return jsonResponse({ error: 'غير مصرح — يرجى تسجيل الدخول أولاً.' }, 401);
+    }
+
+    if (!isValidCsrfRequest(req)) {
+      return jsonResponse({ error: 'طلب غير موثوق المصدر.' }, 403);
+    }
+
+    const existingCatalog = await readCatalog(store);
+    const catalog: CatalogData = existingCatalog || buildDefaultCatalog();
+    const currentArticles = Array.isArray(catalog.articles) ? catalog.articles : [];
+
+    if (req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (!body) {
+        return jsonResponse({ error: 'بيانات الطلب غير صالحة.' }, 400);
+      }
+      const res = validateAndNormalizeArticle(body.article ?? body, null);
+      if (res.error || !res.article) {
+        return jsonResponse({ error: res.error }, 400);
+      }
+      const saved = await saveCatalog(store, {
+        ...catalog,
+        articles: sortArticlesNewestFirst([res.article, ...currentArticles]),
+      });
+      return jsonResponse({ ok: true, article: res.article, ...saved }, 201);
+    }
+
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      if (!body) {
+        return jsonResponse({ error: 'بيانات الطلب غير صالحة.' }, 400);
+      }
+      const incoming = body.article ?? body;
+      const targetId = cleanRouteId || cleanText(incoming?.id, 80);
+      const existing = currentArticles.find((art) => art.id === targetId);
+      if (!existing) {
+        return jsonResponse({ error: 'المقال غير موجود.' }, 404);
+      }
+      const res = validateAndNormalizeArticle(
+        { ...existing, ...incoming, id: existing.id },
+        existing
+      );
+      if (res.error || !res.article) {
+        return jsonResponse({ error: res.error }, 400);
+      }
+      const saved = await saveCatalog(store, {
+        ...catalog,
+        articles: sortArticlesNewestFirst(
+          currentArticles.map((art) => (art.id === existing.id ? res.article! : art))
+        ),
+      });
+      return jsonResponse({ ok: true, article: res.article, ...saved });
+    }
+
+    if (req.method === 'DELETE') {
+      const body = (await readJsonBody(req)) || {};
+      const targetId = cleanRouteId || cleanText(body?.id, 80);
+      if (!targetId) {
+        return jsonResponse({ error: 'معرّف المقال مطلوب للحذف.' }, 400);
+      }
+      const nextArticles = currentArticles.filter((art) => art.id !== targetId);
+      if (nextArticles.length === currentArticles.length) {
+        return jsonResponse({ error: 'المقال غير موجود.' }, 404);
+      }
+      const saved = await saveCatalog(store, {
+        ...catalog,
+        articles: nextArticles,
+      });
+      return jsonResponse({ ok: true, ...saved });
+    }
+
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  } catch (err) {
+    console.error('/api/articles error:', err);
+    return jsonResponse({ error: 'حدث خطأ أثناء معالجة المقال.' }, 500);
   }
 }
 

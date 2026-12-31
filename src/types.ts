@@ -87,6 +87,7 @@ export interface SocialLinkItem {
 export interface ArticleItem {
   id: string;
   title: string;
+  description?: string;
   imageUrl?: string;
   content: string;
   ctaUrl?: string;

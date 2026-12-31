@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Heart, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, FileText, Heart, Search, X } from 'lucide-react';
 import { AppCard } from './components/AppCard';
 import { AppDetailModal } from './components/AppDetailModal';
 import { ArticleDetailPage } from './components/ArticleDetailPage';
@@ -42,7 +42,7 @@ import {
   saveClickCounts,
   saveStringArray,
 } from './utils/security';
-import { buildArticleExcerpt, updateDocumentSeo } from './utils/seo';
+import { buildArticleExcerpt, formatArticleDate, updateDocumentSeo } from './utils/seo';
 
 type FilterValue = 'all' | 'favorites' | CategoryId;
 type SortValue = 'default' | 'popular' | 'alpha';
@@ -388,7 +388,9 @@ export default function App() {
         updateDocumentSeo({
           title: `${activeArticle.title} | ${lang === 'ar' ? 'روابطي' : 'Rawabeti'}`,
           description:
-            buildArticleExcerpt(activeArticle.content, 155) || activeArticle.title,
+            activeArticle.description?.trim() ||
+            buildArticleExcerpt(activeArticle.content, 155) ||
+            activeArticle.title,
           url: `${origin}/articles/${encodeURIComponent(activeArticle.id)}`,
           imageUrl: activeArticle.imageUrl,
           ogType: 'article',
@@ -494,6 +496,32 @@ export default function App() {
     );
   };
 
+  const copyTextToClipboard = async (text: string): Promise<boolean> => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fallback below
+      }
+    }
+    if (typeof document === 'undefined') return false;
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', 'true');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return copied;
+    } catch {
+      return false;
+    }
+  };
+
   const handleShareSite = async () => {
     const shareUrl = window.location.href;
     const shareData = {
@@ -511,10 +539,15 @@ export default function App() {
       }
     }
 
+    const copied = await copyTextToClipboard(shareUrl);
     showToast(
-      lang === 'ar'
-        ? 'يمكنك مشاركة رابط الصفحة من شريط المتصفح.'
-        : 'You can share the page URL from the address bar.'
+      copied
+        ? lang === 'ar'
+          ? 'تم نسخ رابط الموقع.'
+          : 'Site URL copied.'
+        : lang === 'ar'
+          ? 'يمكنك مشاركة رابط الصفحة من شريط المتصفح.'
+          : 'You can share the page URL from the address bar.'
     );
   };
 
@@ -964,9 +997,19 @@ export default function App() {
     socialCategory,
   ]);
 
+  const filteredArticles = useMemo(() => {
+    if (effectiveFilter !== 'all') return [];
+    if (!normalizedQuery) return articles;
+    return articles.filter((art) => {
+      const hay = [art.title, art.description || '', art.content].join(' ').toLowerCase();
+      return hay.includes(normalizedQuery);
+    });
+  }, [articles, effectiveFilter, normalizedQuery]);
+
   const totalVisibleMatches =
     visibleAppSections.reduce((acc, g) => acc + g.items.length, 0) +
-    filteredSocials.length;
+    filteredSocials.length +
+    filteredArticles.length;
 
   const showNoMatchesCard =
     activeFilter === 'favorites'
@@ -1022,11 +1065,11 @@ export default function App() {
             onNavigate={handleNavigate}
             onShareArticle={async (art) => {
               const shareUrl = `${window.location.origin}/articles/${encodeURIComponent(art.id)}`;
-              if (navigator.share) {
+              if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
                 try {
                   await navigator.share({
                     title: art.title,
-                    text: buildArticleExcerpt(art.content, 140),
+                    text: art.description?.trim() || buildArticleExcerpt(art.content, 140),
                     url: shareUrl,
                   });
                   return;
@@ -1034,10 +1077,15 @@ export default function App() {
                   if ((err as DOMException)?.name === 'AbortError') return;
                 }
               }
+              const copied = await copyTextToClipboard(shareUrl);
               showToast(
-                lang === 'ar'
-                  ? 'يمكنك مشاركة رابط المقال من شريط المتصفح.'
-                  : 'You can share the article URL from the address bar.'
+                copied
+                  ? lang === 'ar'
+                    ? 'تم نسخ رابط المقال للمشاركة.'
+                    : 'Article link copied to clipboard.'
+                  : lang === 'ar'
+                    ? 'يمكنك مشاركة رابط المقال من شريط المتصفح.'
+                    : 'You can share the article URL from the address bar.'
               );
             }}
           />
@@ -1319,6 +1367,110 @@ export default function App() {
                         onPreviewUnconfigured={handlePreviewUnconfiguredSocial}
                       />
                     ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Homepage Published Articles Section */}
+              {filteredArticles.length > 0 && (
+                <section id="articles" className="scroll-mt-24 space-y-8">
+                  <div className="pb-5 border-b border-slate-200/90 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-semibold">
+                        <span className="text-violet-700">
+                          {lang === 'ar' ? 'المقالات' : 'Articles'}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">
+                          ·
+                        </span>
+                        <span className="text-slate-500 font-normal tabular-nums">
+                          {lang === 'ar'
+                            ? `${filteredArticles.length} مقال`
+                            : `${filteredArticles.length} articles`}
+                        </span>
+                      </div>
+
+                      <h2 className="mt-1.5 font-display font-bold text-2xl sm:text-3xl text-[#0F172A] tracking-tight">
+                        {lang === 'ar' ? 'المقالات' : 'Articles'}
+                      </h2>
+
+                      <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                        {lang === 'ar'
+                          ? 'مقالات وشروحات منشورة، اضغط على أي مقال لقراءته كاملاً ومشاركته.'
+                          : 'Published articles and guides. Tap any article to read in full and share.'}
+                      </p>
+                    </div>
+
+                    <a
+                      href="/articles"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                        e.preventDefault();
+                        handleNavigate('/articles');
+                      }}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-violet-900 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <span>{lang === 'ar' ? 'عرض جميع المقالات' : 'View all articles'}</span>
+                      {lang === 'ar' ? (
+                        <ArrowLeft className="w-4 h-4" />
+                      ) : (
+                        <ArrowRight className="w-4 h-4" />
+                      )}
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                    {filteredArticles.map((article) => {
+                      const articleHref = `/articles/${encodeURIComponent(article.id)}`;
+                      const summary =
+                        article.description?.trim() ||
+                        buildArticleExcerpt(article.content, 130);
+                      const dateLabel = formatArticleDate(article.createdAt, lang);
+
+                      return (
+                        <a
+                          key={article.id}
+                          href={articleHref}
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                            e.preventDefault();
+                            handleNavigate(articleHref);
+                          }}
+                          className="app-card-lift group flex flex-col bg-white rounded-2xl border border-slate-200/90 hover:border-violet-300 hover:shadow-[0_14px_30px_-18px_rgba(15,23,42,0.28)] overflow-hidden p-5 sm:p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-violet-700">
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>{lang === 'ar' ? 'مقال' : 'Article'}</span>
+                            </span>
+                            {dateLabel && (
+                              <time dateTime={article.createdAt} className="tabular-nums">
+                                {dateLabel}
+                              </time>
+                            )}
+                          </div>
+
+                          <h3 className="font-display font-bold text-lg text-[#0F172A] group-hover:text-violet-700 transition-colors leading-snug">
+                            {article.title}
+                          </h3>
+
+                          {summary && (
+                            <p className="mt-2.5 text-sm text-slate-600 leading-relaxed line-clamp-3 flex-1">
+                              {summary}
+                            </p>
+                          )}
+
+                          <span className="mt-4 pt-3 border-t border-slate-100 inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700">
+                            <span>{lang === 'ar' ? 'قراءة المقال' : 'Read Article'}</span>
+                            {lang === 'ar' ? (
+                              <ArrowLeft className="w-4 h-4" />
+                            ) : (
+                              <ArrowRight className="w-4 h-4" />
+                            )}
+                          </span>
+                        </a>
+                      );
+                    })}
                   </div>
                 </section>
               )}

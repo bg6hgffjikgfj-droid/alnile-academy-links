@@ -1,3 +1,6 @@
+import { DEFAULT_APPS, DEFAULT_CATEGORIES } from './defaultCatalog.ts';
+
+export { DEFAULT_APPS, DEFAULT_CATEGORIES };
 export const DEFAULT_ACCENTS = ['violet', 'navy', 'emerald', 'indigo', 'slate'] as const;
 export const VALID_ACCENTS: string[] = [...DEFAULT_ACCENTS];
 export const VALID_APP_ACCENTS: string[] = ['violet', 'navy', 'emerald', 'indigo'];
@@ -80,6 +83,7 @@ export interface SocialRecord {
 export interface ArticleRecord {
   id: string;
   title: string;
+  description?: string;
   imageUrl?: string;
   content: string;
   ctaUrl?: string;
@@ -97,35 +101,6 @@ export interface CatalogData {
   articles: ArticleRecord[];
   updatedAt: string | null;
 }
-
-export const DEFAULT_CATEGORIES: CategoryRecord[] = [
-  {
-    id: 'apps',
-    orderLabel: { ar: 'أولاً', en: '01' },
-    title: { ar: 'تطبيقاتي', en: 'My Apps' },
-    shortTitle: { ar: 'تطبيقاتي', en: 'My Apps' },
-    description: {
-      ar: 'روابط تطبيقاتي الحقيقية ومشاريعي المباشرة في مكان واحد.',
-      en: 'Direct links to my real apps and live projects in one place.',
-    },
-    accent: 'violet',
-    kind: 'apps',
-    order: 0,
-  },
-  {
-    id: 'ads',
-    orderLabel: { ar: 'ثانياً', en: '02' },
-    title: { ar: 'إعلاناتي', en: 'My Ads' },
-    shortTitle: { ar: 'إعلاناتي', en: 'My Ads' },
-    description: {
-      ar: 'روابط إعلاناتي والعروض المنشورة حالياً.',
-      en: 'Links to my current ads and featured promotions.',
-    },
-    accent: 'emerald',
-    kind: 'apps',
-    order: 1,
-  },
-];
 
 const ARABIC_ORDINALS = [
   'أولاً',
@@ -515,6 +490,8 @@ export function validateAndNormalizeArticle(
     return { error: 'يرجى إدخال عنوان المقال.' };
   }
 
+  const description = cleanText(input?.description, 400);
+
   const content = cleanMultilineText(input?.content, 50000);
   if (!content) {
     return { error: 'يرجى إدخال نص المقال.' };
@@ -560,6 +537,7 @@ export function validateAndNormalizeArticle(
     article: {
       id,
       title,
+      description: description || undefined,
       imageUrl: imageUrl || undefined,
       content,
       ctaUrl: ctaUrl || undefined,
@@ -605,7 +583,7 @@ export function normalizeStoredCatalog(
                 : a
             )
         )
-      : [];
+      : DEFAULT_APPS.map((a) => ({ ...a, highlights: [...a.highlights] }));
 
     const socials: SocialRecord[] | null = Array.isArray(data.socials)
       ? reindexItems(
@@ -617,13 +595,18 @@ export function normalizeStoredCatalog(
 
     const articles: ArticleRecord[] = Array.isArray(data.articles)
       ? sortArticlesNewestFirst(
-          data.articles.filter(
-            (art) =>
-              art &&
-              typeof art === 'object' &&
-              typeof art.id === 'string' &&
-              SAFE_ID_PATTERN.test(art.id)
-          )
+          data.articles
+            .filter(
+              (art) =>
+                art &&
+                typeof art === 'object' &&
+                typeof art.id === 'string' &&
+                SAFE_ID_PATTERN.test(art.id)
+            )
+            .map((art) => ({
+              ...art,
+              description: cleanText(art.description, 400) || undefined,
+            }))
         )
       : [];
 

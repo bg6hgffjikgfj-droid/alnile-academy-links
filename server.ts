@@ -9,6 +9,7 @@ import {
   handleAdminLogin,
   handleAdminLogout,
   handleAdminManageLinks,
+  handleArticlesApi,
   handleArticlesSsr,
   handleLegacyApps,
   handlePublicLinks,
@@ -23,17 +24,17 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-// In-memory preview store mirroring Cloudflare KV (binding: DATA).
-// On Cloudflare Workers production, worker.ts persists permanently via env.DATA (Cloudflare KV).
-const memoryKv = new Map<string, unknown>();
+// In-memory preview store mirroring Netlify Blobs (store: rawabeti-data).
+// On Netlify production, netlify/functions/api.mts persists permanently via @netlify/blobs.
+const memoryStoreMap = new Map<string, unknown>();
 
 const previewStore: StorageBackend = {
   async getJson<T = unknown>(key: string): Promise<T | null> {
-    if (!memoryKv.has(key)) return null;
-    return (memoryKv.get(key) as T) ?? null;
+    if (!memoryStoreMap.has(key)) return null;
+    return (memoryStoreMap.get(key) as T) ?? null;
   },
   async putJson(key: string, value: unknown): Promise<void> {
-    memoryKv.set(key, value);
+    memoryStoreMap.set(key, value);
   },
   getEnv(name: string): string | null {
     const raw = process.env[name];
@@ -139,7 +140,7 @@ async function startServer() {
     );
   });
 
-  // API routes matching worker.ts
+  // API routes matching netlify/functions/api.mts
   app.get('/api/public-links', async (req, res) => {
     await sendWebResponse(res, await handlePublicLinks(toWebRequest(req), previewStore));
   });
@@ -162,6 +163,17 @@ async function startServer() {
 
   app.all('/api/admin-manage-links', async (req, res) => {
     await sendWebResponse(res, await handleAdminManageLinks(toWebRequest(req), previewStore));
+  });
+
+  app.all('/api/articles', async (req, res) => {
+    await sendWebResponse(res, await handleArticlesApi(toWebRequest(req), previewStore));
+  });
+
+  app.all('/api/articles/:id', async (req, res) => {
+    await sendWebResponse(
+      res,
+      await handleArticlesApi(toWebRequest(req), previewStore, req.params.id || '')
+    );
   });
 
   async function loadBaseHtml(

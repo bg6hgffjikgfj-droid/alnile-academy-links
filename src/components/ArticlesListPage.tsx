@@ -136,7 +136,8 @@ export function ArticlesListPage({
             {articles.map((article) => {
               const href = `/articles/${encodeURIComponent(article.id)}`;
               const dateLabel = formatArticleDate(article.createdAt, lang);
-              const excerpt = buildArticleExcerpt(article.content, 145);
+              const excerpt =
+                article.description?.trim() || buildArticleExcerpt(article.content, 145);
 
               return (
                 <article

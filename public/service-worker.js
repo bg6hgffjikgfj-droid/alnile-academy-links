@@ -1,5 +1,5 @@
 /* Rawabeti | My Links — Safe Network-First Service Worker */
-const CACHE_VERSION = 'rawabeti-v13.0.0';
+const CACHE_VERSION = 'rawabeti-v14.0.0';
 const STATIC_CACHE = `rawabeti-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `rawabeti-runtime-${CACHE_VERSION}`;
 
@@ -70,9 +70,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1) Live API, sitemap & robots: always Network-Only with no-store (never cached)
+  // 1) Live API, Netlify Functions, sitemap & robots: always Network-Only with no-store (never cached)
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/.netlify/') ||
     url.pathname === '/sitemap.xml' ||
     url.pathname === '/robots.txt'
   ) {
