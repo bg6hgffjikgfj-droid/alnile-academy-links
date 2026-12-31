@@ -1,18 +1,9 @@
-import crypto from 'node:crypto';
-import { getStore } from '@netlify/blobs';
+export const DEFAULT_ACCENTS = ['violet', 'navy', 'emerald', 'indigo', 'slate'] as const;
+export const VALID_ACCENTS: string[] = [...DEFAULT_ACCENTS];
+export const VALID_APP_ACCENTS: string[] = ['violet', 'navy', 'emerald', 'indigo'];
+export const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
-export const BLOBS_STORE_NAME = 'rawabeti-data';
-const CATALOG_KEY = 'catalog-v2';
-const LEGACY_APPS_KEY = 'apps-catalog-v1';
-const ADMIN_AUTH_KEY = 'admin-auth-v1';
-const ADMIN_SESSION_SECRET_KEY = 'admin-session-secret-v1';
-const LOGIN_ATTEMPTS_KEY = 'login-attempts-v1';
-
-const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
-
-export const VALID_ACCENTS = ['violet', 'navy', 'emerald', 'indigo', 'slate'];
-export const VALID_APP_ACCENTS = ['violet', 'navy', 'emerald', 'indigo'];
-export const VALID_ICONS = [
+export const VALID_ICONS: string[] = [
   'calculator',
   'book-open',
   'calendar',
@@ -36,7 +27,78 @@ export const VALID_ICONS = [
   'mail',
 ];
 
-export const DEFAULT_CATEGORIES = [
+export interface LocalizedValue {
+  ar: string;
+  en: string;
+}
+
+export interface CategoryRecord {
+  id: string;
+  orderLabel: LocalizedValue;
+  title: LocalizedValue;
+  shortTitle: LocalizedValue;
+  description: LocalizedValue;
+  accent: string;
+  kind: 'apps' | 'social';
+  order: number;
+}
+
+export interface AppRecord {
+  id: string;
+  category: string;
+  name: LocalizedValue;
+  englishLabel?: string;
+  description: LocalizedValue;
+  details: LocalizedValue;
+  categoryLabel: LocalizedValue;
+  url: string;
+  displayUrl: string;
+  imageUrl?: string;
+  status: 'published' | 'hidden';
+  order: number;
+  featured: boolean;
+  isConfigured: boolean;
+  icon: string;
+  accent: string;
+  highlights: LocalizedValue[];
+}
+
+export interface SocialRecord {
+  id: string;
+  name: LocalizedValue;
+  handle: string;
+  description: LocalizedValue;
+  url: string;
+  displayUrl: string;
+  isConfigured: boolean;
+  icon: string;
+  isEmail: boolean;
+  status: 'published' | 'hidden';
+  order: number;
+}
+
+export interface ArticleRecord {
+  id: string;
+  title: string;
+  imageUrl?: string;
+  content: string;
+  ctaUrl?: string;
+  ctaText?: string;
+  status: 'published' | 'hidden';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogData {
+  initialized: boolean;
+  categories: CategoryRecord[];
+  apps: AppRecord[];
+  socials: SocialRecord[] | null;
+  articles: ArticleRecord[];
+  updatedAt: string | null;
+}
+
+export const DEFAULT_CATEGORIES: CategoryRecord[] = [
   {
     id: 'apps',
     orderLabel: { ar: 'أولاً', en: '01' },
@@ -78,14 +140,20 @@ const ARABIC_ORDINALS = [
   'عاشراً',
 ];
 
-function formatOrderLabel(index) {
+export function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function formatOrderLabel(index: number): LocalizedValue {
   return {
     ar: ARABIC_ORDINALS[index] || `قسم ${index + 1}`,
     en: String(index + 1).padStart(2, '0'),
   };
 }
 
-export function cleanText(value, maxLen = 400) {
+export function cleanText(value: unknown, maxLen = 400): string {
   if (typeof value !== 'string') return '';
   return value
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -93,7 +161,7 @@ export function cleanText(value, maxLen = 400) {
     .slice(0, maxLen);
 }
 
-export function cleanMultilineText(value, maxLen = 50000) {
+export function cleanMultilineText(value: unknown, maxLen = 50000): string {
   if (typeof value !== 'string') return '';
   return value
     .replace(/\r\n?/g, '\n')
@@ -102,7 +170,9 @@ export function cleanMultilineText(value, maxLen = 50000) {
     .slice(0, maxLen);
 }
 
-export function sortArticlesNewestFirst(articles) {
+export function sortArticlesNewestFirst<T extends { createdAt?: string; updatedAt?: string }>(
+  articles: T[]
+): T[] {
   if (!Array.isArray(articles)) return [];
   return [...articles].sort((a, b) => {
     const timeA = Date.parse(a?.createdAt || a?.updatedAt || '') || 0;
@@ -114,7 +184,7 @@ export function sortArticlesNewestFirst(articles) {
   });
 }
 
-export function isSafeHttps(raw) {
+export function isSafeHttps(raw: unknown): boolean {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
   if (!trimmed) return false;
@@ -126,7 +196,7 @@ export function isSafeHttps(raw) {
   }
 }
 
-export function isDummyExampleUrl(raw) {
+export function isDummyExampleUrl(raw: unknown): boolean {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed) return false;
@@ -147,14 +217,13 @@ export function isDummyExampleUrl(raw) {
   }
 }
 
-export function isSafeMailto(raw) {
+export function isSafeMailto(raw: unknown): boolean {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
-  if (!/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed)) return false;
-  return true;
+  return /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed);
 }
 
-export function cleanImageUrl(raw) {
+export function cleanImageUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -164,7 +233,7 @@ export function cleanImageUrl(raw) {
   return isSafeHttps(trimmed) ? trimmed.slice(0, 500) : '';
 }
 
-function stripDisplayUrl(url) {
+function stripDisplayUrl(url: string): string {
   return url
     .replace(/^mailto:/i, '')
     .replace(/^https:\/\//i, '')
@@ -172,14 +241,14 @@ function stripDisplayUrl(url) {
     .slice(0, 120);
 }
 
-export function sanitizeSeedId(rawId, fallbackId) {
+export function sanitizeSeedId(rawId: unknown, fallbackId: string): string {
   if (typeof rawId === 'string' && SAFE_ID_PATTERN.test(rawId.trim())) {
     return rawId.trim();
   }
   return fallbackId;
 }
 
-function slugifyCategoryId(raw) {
+function slugifyCategoryId(raw: string): string {
   const cleaned = cleanText(raw, 40)
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
@@ -187,14 +256,14 @@ function slugifyCategoryId(raw) {
   if (cleaned && SAFE_ID_PATTERN.test(cleaned)) {
     return cleaned;
   }
-  return `cat-${crypto.randomBytes(4).toString('hex')}`;
+  return `cat-${randomHex(4)}`;
 }
 
-export function sortByOrder(items) {
+export function sortByOrder<T extends { order?: number }>(items: T[]): T[] {
   return [...items].sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999));
 }
 
-function reindexCategories(categories) {
+export function reindexCategories(categories: CategoryRecord[]): CategoryRecord[] {
   return sortByOrder(categories).map((cat, idx) => ({
     ...cat,
     order: idx,
@@ -202,26 +271,19 @@ function reindexCategories(categories) {
   }));
 }
 
-function reindexItems(items) {
+export function reindexItems<T extends { order?: number }>(items: T[]): T[] {
   return sortByOrder(items).map((item, idx) => ({
     ...item,
     order: idx,
   }));
 }
 
-/**
- * @param {Record<string, any>} input
- * @param {Record<string, any> | null} [existing]
- * @param {number} [fallbackOrder]
- * @param {Set<string>} [takenIds]
- * @returns {{ category?: Record<string, any>; error?: string }}
- */
 export function validateAndNormalizeCategory(
-  input,
-  existing = null,
+  input: Record<string, any>,
+  existing: CategoryRecord | null = null,
   fallbackOrder = 0,
-  takenIds = new Set()
-) {
+  takenIds: Set<string> = new Set()
+): { category?: CategoryRecord; error?: string } {
   const titleAr = cleanText(input?.title?.ar ?? input?.titleAr, 80);
   if (!titleAr) {
     return { error: 'يرجى إدخال اسم القسم بالعربية.' };
@@ -240,15 +302,16 @@ export function validateAndNormalizeCategory(
       ? existing.accent
       : 'violet';
 
-  const kind = existing?.kind === 'social' || input?.id === 'social' ? 'social' : 'apps';
+  const kind: 'apps' | 'social' =
+    existing?.kind === 'social' || input?.id === 'social' ? 'social' : 'apps';
   const order =
     typeof input?.order === 'number' && Number.isFinite(input.order)
       ? Math.floor(input.order)
       : existing?.order ?? fallbackOrder;
 
-  let id = existing?.id || slugifyCategoryId(input?.id || input?.slug || titleEn);
+  let id = existing?.id || slugifyCategoryId(String(input?.id || input?.slug || titleEn));
   if (!existing && takenIds.has(id)) {
-    id = `cat-${crypto.randomBytes(4).toString('hex')}`;
+    id = `cat-${randomHex(4)}`;
   }
 
   return {
@@ -265,19 +328,12 @@ export function validateAndNormalizeCategory(
   };
 }
 
-/**
- * @param {Record<string, any>} input
- * @param {Record<string, any> | null} [existing]
- * @param {number} [fallbackOrder]
- * @param {Array<Record<string, any>>} [categories]
- * @returns {{ app?: Record<string, any>; error?: string }}
- */
 export function validateAndNormalizeApp(
-  input,
-  existing = null,
+  input: Record<string, any>,
+  existing: AppRecord | null = null,
   fallbackOrder = 0,
-  categories = DEFAULT_CATEGORIES
-) {
+  categories: CategoryRecord[] = DEFAULT_CATEGORIES
+): { app?: AppRecord; error?: string } {
   const nameAr = cleanText(input?.name?.ar ?? input?.nameAr, 120);
   if (!nameAr) {
     return { error: 'يرجى إدخال اسم التطبيق.' };
@@ -331,7 +387,7 @@ export function validateAndNormalizeApp(
     };
   }
 
-  const status = input?.status === 'hidden' ? 'hidden' : 'published';
+  const status: 'published' | 'hidden' = input?.status === 'hidden' ? 'hidden' : 'published';
   const featured = Boolean(input?.featured);
   const isConfigured = input?.isConfigured === undefined ? true : Boolean(input.isConfigured);
   const order =
@@ -351,7 +407,7 @@ export function validateAndNormalizeApp(
     categoryMeta?.title?.en ||
     catLabelAr;
 
-  const highlights = Array.isArray(input?.highlights)
+  const highlights: LocalizedValue[] = Array.isArray(input?.highlights)
     ? input.highlights
         .filter((h) => h && typeof h === 'object')
         .slice(0, 8)
@@ -364,7 +420,7 @@ export function validateAndNormalizeApp(
     : existing?.highlights || [];
 
   const urlChanged = Boolean(existing && rawUrl !== existing.url);
-  const id = existing?.id || `app-${crypto.randomBytes(6).toString('hex')}`;
+  const id = existing?.id || `app-${randomHex(6)}`;
 
   return {
     app: {
@@ -391,13 +447,11 @@ export function validateAndNormalizeApp(
   };
 }
 
-/**
- * @param {Record<string, any>} input
- * @param {Record<string, any> | null} [existing]
- * @param {number} [fallbackOrder]
- * @returns {{ social?: Record<string, any>; error?: string }}
- */
-export function validateAndNormalizeSocial(input, existing = null, fallbackOrder = 0) {
+export function validateAndNormalizeSocial(
+  input: Record<string, any>,
+  existing: SocialRecord | null = null,
+  fallbackOrder = 0
+): { social?: SocialRecord; error?: string } {
   const nameAr = cleanText(input?.name?.ar ?? input?.nameAr, 80);
   if (!nameAr) {
     return { error: 'يرجى إدخال اسم الرابط أو المنصة.' };
@@ -417,8 +471,7 @@ export function validateAndNormalizeSocial(input, existing = null, fallbackOrder
     return { error: 'يجب أن يبدأ الرابط الشخصي بـ https:// فقط.' };
   }
 
-  const descAr =
-    cleanText(input?.description?.ar ?? input?.descriptionAr, 300) || nameAr;
+  const descAr = cleanText(input?.description?.ar ?? input?.descriptionAr, 300) || nameAr;
   const descEn = cleanText(input?.description?.en ?? input?.descriptionEn, 300) || descAr;
   const handle = cleanText(input?.handle, 120) || stripDisplayUrl(rawUrl);
   const icon = VALID_ICONS.includes(input?.icon)
@@ -428,13 +481,13 @@ export function validateAndNormalizeSocial(input, existing = null, fallbackOrder
       : isEmail
         ? 'mail'
         : 'at-sign';
-  const status = input?.status === 'hidden' ? 'hidden' : 'published';
+  const status: 'published' | 'hidden' = input?.status === 'hidden' ? 'hidden' : 'published';
   const isConfigured = input?.isConfigured === undefined ? true : Boolean(input.isConfigured);
   const order =
     typeof input?.order === 'number' && Number.isFinite(input.order)
       ? Math.floor(input.order)
       : existing?.order ?? fallbackOrder;
-  const id = existing?.id || `social-${crypto.randomBytes(5).toString('hex')}`;
+  const id = existing?.id || `social-${randomHex(5)}`;
 
   return {
     social: {
@@ -453,12 +506,10 @@ export function validateAndNormalizeSocial(input, existing = null, fallbackOrder
   };
 }
 
-/**
- * @param {Record<string, any>} input
- * @param {Record<string, any> | null} [existing]
- * @returns {{ article?: Record<string, any>; error?: string }}
- */
-export function validateAndNormalizeArticle(input, existing = null) {
+export function validateAndNormalizeArticle(
+  input: Record<string, any>,
+  existing: ArticleRecord | null = null
+): { article?: ArticleRecord; error?: string } {
   const title = cleanText(input?.title, 160);
   if (!title) {
     return { error: 'يرجى إدخال عنوان المقال.' };
@@ -486,7 +537,7 @@ export function validateAndNormalizeArticle(input, existing = null) {
   const rawCtaText = cleanText(input?.ctaText, 80);
   const ctaText = ctaUrl ? rawCtaText || 'افتح الرابط' : rawCtaText;
 
-  const status = input?.status === 'hidden' ? 'hidden' : 'published';
+  const status: 'published' | 'hidden' = input?.status === 'hidden' ? 'hidden' : 'published';
   const now = new Date().toISOString();
 
   let id = existing?.id;
@@ -495,7 +546,7 @@ export function validateAndNormalizeArticle(input, existing = null) {
     id =
       requestedId && SAFE_ID_PATTERN.test(requestedId)
         ? requestedId
-        : `art-${crypto.randomBytes(5).toString('hex')}`;
+        : `art-${randomHex(5)}`;
   }
 
   const createdAt =
@@ -520,28 +571,26 @@ export function validateAndNormalizeArticle(input, existing = null) {
   };
 }
 
-export function getRawabetiStore() {
-  return getStore({ name: BLOBS_STORE_NAME, consistency: 'strong' });
-}
-
-export async function readCatalogFromBlobs() {
-  const store = getRawabetiStore();
-  const data = await store.get(CATALOG_KEY, { type: 'json' });
+export function normalizeStoredCatalog(
+  data: Record<string, any> | null,
+  legacyApps: Record<string, any>[] | null = null
+): CatalogData | null {
   if (data && typeof data === 'object') {
-    const rawCats =
+    const rawCats: CategoryRecord[] =
       Array.isArray(data.categories) && data.categories.length > 0
         ? data.categories
-        : DEFAULT_CATEGORIES;
-    // Normalize legacy 5-section default set into the requested 2 sections (apps / ads)
+        : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+
     const legacyDefaultIds = new Set(['educational', 'games', 'kids', 'websites', 'social']);
     const isOnlyLegacyDefaults =
       rawCats.every((c) => c && legacyDefaultIds.has(c.id)) &&
       !rawCats.some((c) => c && (c.id === 'apps' || c.id === 'ads'));
+
     const categories = reindexCategories(
-      isOnlyLegacyDefaults ? DEFAULT_CATEGORIES : rawCats
+      isOnlyLegacyDefaults ? DEFAULT_CATEGORIES.map((c) => ({ ...c })) : rawCats
     );
 
-    const apps = Array.isArray(data.apps)
+    const apps: AppRecord[] = Array.isArray(data.apps)
       ? reindexItems(
           data.apps
             .filter((a) => a && !isDummyExampleUrl(a.url) && !isDummyExampleUrl(a.displayUrl))
@@ -557,20 +606,27 @@ export async function readCatalogFromBlobs() {
             )
         )
       : [];
-    const socials = Array.isArray(data.socials)
+
+    const socials: SocialRecord[] | null = Array.isArray(data.socials)
       ? reindexItems(
           data.socials.filter(
             (s) => s && !isDummyExampleUrl(s.url) && !isDummyExampleUrl(s.handle)
           )
         )
-      : [];
-    const articles = Array.isArray(data.articles)
+      : null;
+
+    const articles: ArticleRecord[] = Array.isArray(data.articles)
       ? sortArticlesNewestFirst(
           data.articles.filter(
-            (art) => art && typeof art === 'object' && typeof art.id === 'string' && SAFE_ID_PATTERN.test(art.id)
+            (art) =>
+              art &&
+              typeof art === 'object' &&
+              typeof art.id === 'string' &&
+              SAFE_ID_PATTERN.test(art.id)
           )
         )
       : [];
+
     return {
       initialized: true,
       categories,
@@ -581,17 +637,15 @@ export async function readCatalogFromBlobs() {
     };
   }
 
-  // Seamless migration fallback if legacy apps-catalog-v1 already exists
-  const legacyApps = await store.get(LEGACY_APPS_KEY, { type: 'json' });
   if (Array.isArray(legacyApps)) {
     return {
       initialized: true,
-      categories: reindexCategories(DEFAULT_CATEGORIES),
+      categories: reindexCategories(DEFAULT_CATEGORIES.map((c) => ({ ...c }))),
       apps: reindexItems(
         legacyApps
           .filter((a) => a && !isDummyExampleUrl(a.url) && !isDummyExampleUrl(a.displayUrl))
           .map((a) => ({
-            ...a,
+            ...(a as AppRecord),
             category: a.category === 'ads' ? 'ads' : 'apps',
             categoryLabel:
               a.category === 'ads'
@@ -606,84 +660,4 @@ export async function readCatalogFromBlobs() {
   }
 
   return null;
-}
-
-export async function writeCatalogToBlobs(catalog) {
-  const store = getRawabetiStore();
-  const normalized = {
-    categories: reindexCategories(
-      Array.isArray(catalog?.categories) && catalog.categories.length > 0
-        ? catalog.categories
-        : DEFAULT_CATEGORIES
-    ),
-    apps: reindexItems(Array.isArray(catalog?.apps) ? catalog.apps : []),
-    socials: Array.isArray(catalog?.socials) ? reindexItems(catalog.socials) : null,
-    articles: sortArticlesNewestFirst(Array.isArray(catalog?.articles) ? catalog.articles : []),
-    updatedAt: new Date().toISOString(),
-  };
-  await store.setJSON(CATALOG_KEY, normalized);
-  // Keep legacy key synced so older endpoints stay consistent
-  await store.setJSON(LEGACY_APPS_KEY, normalized.apps);
-  return { initialized: true, ...normalized };
-}
-
-export async function readAdminAuthFromBlobs() {
-  const store = getRawabetiStore();
-  const data = await store.get(ADMIN_AUTH_KEY, { type: 'json' });
-  if (!data || typeof data !== 'object') return null;
-  return data;
-}
-
-export async function writeAdminAuthToBlobs(authObj) {
-  const store = getRawabetiStore();
-  await store.setJSON(ADMIN_AUTH_KEY, authObj);
-}
-
-export async function getOrCreateSessionSecretFromBlobs() {
-  const store = getRawabetiStore();
-  const existing = await store.get(ADMIN_SESSION_SECRET_KEY, { type: 'json' });
-  if (existing && typeof existing.secret === 'string' && existing.secret.length >= 32) {
-    return existing.secret;
-  }
-  const secret = crypto.randomBytes(32).toString('hex');
-  await store.setJSON(ADMIN_SESSION_SECRET_KEY, {
-    secret,
-    createdAt: new Date().toISOString(),
-  });
-  return secret;
-}
-
-export async function readLoginAttemptsFromBlobs() {
-  const store = getRawabetiStore();
-  const data = await store.get(LOGIN_ATTEMPTS_KEY, { type: 'json' });
-  return data && typeof data === 'object' ? data : {};
-}
-
-export async function writeLoginAttemptsToBlobs(attemptsMap) {
-  const store = getRawabetiStore();
-  // Prune stale entries older than 1 hour to keep blob compact
-  const cutoff = Date.now() - 60 * 60 * 1000;
-  const pruned = {};
-  for (const [k, v] of Object.entries(attemptsMap || {})) {
-    if (v && typeof v === 'object') {
-      const last = Number(v.lockedUntil || v.lastAttempt || 0);
-      if (last > cutoff) pruned[k] = v;
-    }
-  }
-  await store.setJSON(LOGIN_ATTEMPTS_KEY, pruned);
-}
-
-export function jsonResponse(body, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-      Pragma: 'no-cache',
-      Expires: '0',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      ...extraHeaders,
-    },
-  });
 }

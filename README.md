@@ -2,35 +2,29 @@
 
 **كل تطبيقاتي وروابطي في مكان واحد.**
 
-منصة عربية سريعة وقابلة للتثبيت كتطبيق (PWA) تجمع التطبيقات التعليمية والألعاب والاختبارات وتطبيقات الأطفال والمواقع والمشاريع والروابط الشخصية والتواصل، مع **لوحة تحكم سرية عربية بالكامل على `/admin`** متصلة مباشرة بـ **Netlify Blobs (`rawabeti-data`)** و**Netlify Functions** لتحديث التطبيقات والأقسام وروابط التواصل فوراً لجميع الزوار دون إعادة نشر الموقع.
+منصة عربية سريعة وقابلة للتثبيت كتطبيق (PWA) تجمع التطبيقات والمشاريع والروابط الشخصية والمقالات، مع **لوحة تحكم سرية عربية بالكامل على `/admin`** تعمل عبر **Cloudflare Workers (`worker.ts`)** ومخزن **Cloudflare KV (`DATA`)** لتحديث التطبيقات والأقسام والمقالات وروابط التواصل فوراً لجميع الزوار.
 
-## إعداد متغيرات البيئة في Netlify
+## إعداد Cloudflare Workers و KV
 
-1. افتح لوحة مشروعك في Netlify ثم انتقل إلى:
-   **Site configuration → Environment variables**
-2. أضف المتغيّرَين التاليَين (بدون علامات اقتباس):
-   - **`ADMIN_PASSWORD`** — كلمة المرور الإدارية السرية التي ستستخدمها للدخول إلى `/admin`.
-   - **`SESSION_SECRET`** — سلسلة سرية عشوائية طويلة (32 حرفاً فأكثر) لتوقيع ملفات تعريف الجلسة (`HttpOnly Cookie`).
-3. أعد نشر الموقع مرة واحدة بعد إضافة المتغيرات.
-4. افتح لوحة التحكم من هاتفك أو حاسوبك عبر:
-   `https://your-site.netlify.app/admin`
+1. أنشئ مساحة KV من لوحة Cloudflare:
+   **Storage & Databases → KV → Create a namespace** (مثلاً باسم `rawabeti-data`).
+2. اربط المساحة بالـ Worker باسم **`alnile-academy-links`**:
+   **Workers & Pages → alnile-academy-links → Settings → Bindings → Add → KV Namespace**
+   - Variable name: **`DATA`**
+   - KV namespace: المساحة التي أنشأتها.
+3. أعد نشر الـ Worker (`wrangler deploy` أو عبر ربط GitHub).
+4. افتح لوحة التحكم عبر:
+   `https://your-worker.workers.dev/admin`
 
-> في حال عدم ضبط `ADMIN_PASSWORD` عند أول تشغيل، تعرض `/admin` نموذجاً لمرة واحدة لإنشاء كلمة المرور الإدارية وتُحفظ مشفّرة (`scrypt`) داخل مخزن `rawabeti-data` ثم يُقفل نموذج الإعداد تلقائياً.
+> في أول دخول إلى `/admin`، ستظهر شاشة تعيين كلمة مرور جديدة لمرة واحدة (8 أحرف فأكثر)، وتُحفظ مشفّرة (`PBKDF2-SHA256`) داخل مخزن KV (`DATA`). ويمكن أيضاً ضبط `ADMIN_PASSWORD` أو `SESSION_SECRET` كمتغيرات سرية في إعدادات Cloudflare Workers.
 
-## ملفات لوحة التحكم والوظائف الخلفية
+## ملفات المشروع
 
-- `public/admin.html` — واجهة لوحة التحكم العربية (`RTL`) على `/admin`.
-- `public/admin.css` — تصميم متجاوب للهاتف والكمبيوتر بأزرار كبيرة وألوان روابطي.
-- `public/admin.js` — إدارة التطبيقات، الأقسام الديناميكية، والروابط الشخصية بأمان عبر Cookies (`HttpOnly`).
-- `netlify/lib/storage.mjs` — القراءة والحفظ والتحقق داخل مخزن Netlify Blobs (`rawabeti-data`).
-- `netlify/lib/auth.mjs` — المصادقة الآمنة، Cookies الجلسة، حماية CSRF، والحماية من محاولات الدخول المتكررة.
-- `netlify/functions/public-links.mjs` — جلب الأقسام والتطبيقات والروابط المنشورة للزوار (`/api/public-links`).
-- `netlify/functions/admin-login.mjs` — تسجيل الدخول والإعداد الأول وحالة الجلسة (`/api/admin-login`).
-- `netlify/functions/admin-logout.mjs` — تسجيل الخروج ومسح Cookie الجلسة (`/api/admin-logout`).
-- `netlify/functions/admin-manage-links.mjs` — إضافة وتعديل وحذف وإخفاء/إظهار وترتيب الأقسام والتطبيقات والروابط (`/api/admin-manage-links`).
-- `netlify.toml` و `public/_redirects` — إعدادات التوجيه وعدم التخزين المؤقت لمسارات الإدارة والبيانات الحية.
-- `server.ts` — خادم محلي للمعاينة الفورية يحاكي نفس مسارات Netlify Functions.
-
-## العمل دون خادم أو عند انقطاع الاتصال
-
-في حال تشغيل الموقع دون خادم أو على استضافة ملفات ثابتة فقط مثل GitHub Pages، يعمل الموقع تلقائياً بالاعتماد على `public/links.js`.
+- `worker.ts` — نقطة دخول Cloudflare Worker لخدمة الملفات الثابتة ومسارات `/api/*` و`/admin` و`/articles` و`/sitemap.xml` و`/robots.txt`.
+- `wrangler.toml` — إعدادات نشر Worker (`alnile-academy-links`) وربط الملفات الثابتة (`./dist`) وKV (`DATA`).
+- `shared/auth.ts` — المصادقة بـ Web Crypto (`PBKDF2-SHA256` و`HMAC-SHA256`)، Cookies الجلسة، حماية CSRF، والحماية من المحاولات المتكررة.
+- `shared/catalog.ts` — التحقق من الروابط والأقسام والمقالات وتنسيقها.
+- `shared/handlers.ts` — معالجات مسارات الـ API و`sitemap.xml` و`robots.txt` ووسوم SEO لصفحات المقالات.
+- `shared/seo.ts` — توليد وسوم `title` و`meta description` وOpen Graph وخريطة الموقع و`robots.txt`.
+- `public/admin.html` و`public/admin.css` و`public/admin.js` — واجهة لوحة التحكم العربية (`RTL`) على `/admin`.
+- `server.ts` — خادم المعاينة المحلي الذي يستخدم نفس معالجات `shared/`.

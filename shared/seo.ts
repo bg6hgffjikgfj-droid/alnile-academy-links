@@ -1,9 +1,6 @@
-/**
- * Shared SEO, HTML meta injection, sitemap.xml, and robots.txt helpers
- * used identically by both server.ts (Express preview/Node prod) and Netlify Functions.
- */
+import type { ArticleRecord } from './catalog.ts';
 
-export function escapeHtml(value) {
+export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -12,7 +9,7 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function escapeXml(value) {
+export function escapeXml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -21,7 +18,7 @@ export function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
-export function buildExcerpt(text, maxLen = 155) {
+export function buildExcerpt(text: unknown, maxLen = 155): string {
   const normalized = String(text ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -33,7 +30,7 @@ export function buildExcerpt(text, maxLen = 155) {
   return `${cut}…`;
 }
 
-function getHeader(req, name) {
+function getHeader(req: any, name: string): string {
   if (!req) return '';
   const lower = name.toLowerCase();
   if (typeof req.headers?.get === 'function') {
@@ -44,15 +41,12 @@ function getHeader(req, name) {
   return typeof raw === 'string' ? raw : '';
 }
 
-function isSafeHost(host) {
+function isSafeHost(host: string): boolean {
   return /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(host);
 }
 
-export function resolveBaseUrl(req) {
-  const configured =
-    typeof process !== 'undefined' && process.env?.APP_URL
-      ? process.env.APP_URL.trim().replace(/\/+$/, '')
-      : '';
+export function resolveBaseUrl(req: any, configuredAppUrl = ''): string {
+  const configured = configuredAppUrl ? configuredAppUrl.trim().replace(/\/+$/, '') : '';
   if (configured && /^https?:\/\//i.test(configured)) {
     return configured;
   }
@@ -86,7 +80,7 @@ export function resolveBaseUrl(req) {
   return 'http://localhost:3000';
 }
 
-function resolveAbsoluteImageUrl(imageUrl, baseUrl) {
+function resolveAbsoluteImageUrl(imageUrl: unknown, baseUrl: string): string {
   const trimmed = String(imageUrl ?? '').trim();
   if (!trimmed) return `${baseUrl}/assets/pwa-512x512.png`;
   if (/^https:\/\//i.test(trimmed)) return trimmed;
@@ -96,21 +90,33 @@ function resolveAbsoluteImageUrl(imageUrl, baseUrl) {
   return `${baseUrl}/assets/pwa-512x512.png`;
 }
 
-function replaceOrAppendMeta(html, pattern, replacement) {
+function replaceOrAppendMeta(html: string, pattern: RegExp, replacement: string): string {
   if (pattern.test(html)) {
     return html.replace(pattern, replacement);
   }
   return html.replace('</head>', `    ${replacement}\n  </head>`);
 }
 
-function escapeJsonForScriptTag(obj) {
+function escapeJsonForScriptTag(obj: unknown): string {
   return JSON.stringify(obj)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026');
 }
 
-export function injectSeoMeta(htmlTemplate, opts) {
+export interface SeoMetaOptions {
+  title: string;
+  description: string;
+  url: string;
+  imageUrl: string;
+  ogType?: string;
+  robots?: string;
+  jsonLd?: Record<string, unknown> | null;
+  publishedTime?: string;
+  modifiedTime?: string;
+}
+
+export function injectSeoMeta(htmlTemplate: string, opts: SeoMetaOptions): string {
   const {
     title,
     description,
@@ -217,7 +223,7 @@ export function injectSeoMeta(htmlTemplate, opts) {
   return html;
 }
 
-export function injectArticlesListMetaTags(htmlTemplate, baseUrl) {
+export function injectArticlesListMetaTags(htmlTemplate: string, baseUrl: string): string {
   const url = `${baseUrl}/articles`;
   const title = 'المقالات | روابطي';
   const description = 'اقرأ أحدث المقالات والشروحات المنشورة في منصة روابطي.';
@@ -240,7 +246,11 @@ export function injectArticlesListMetaTags(htmlTemplate, baseUrl) {
   });
 }
 
-export function injectArticleMetaTags(htmlTemplate, article, baseUrl) {
+export function injectArticleMetaTags(
+  htmlTemplate: string,
+  article: ArticleRecord,
+  baseUrl: string
+): string {
   const url = `${baseUrl}/articles/${encodeURIComponent(article.id)}`;
   const rawTitle = String(article.title || 'مقال').trim();
   const title = `${rawTitle} | روابطي`;
@@ -277,7 +287,11 @@ export function injectArticleMetaTags(htmlTemplate, article, baseUrl) {
   });
 }
 
-export function injectNotFoundArticleMetaTags(htmlTemplate, baseUrl, articleId = '') {
+export function injectNotFoundArticleMetaTags(
+  htmlTemplate: string,
+  baseUrl: string,
+  articleId = ''
+): string {
   const safePath = articleId ? `/articles/${encodeURIComponent(articleId)}` : '/articles';
   return injectSeoMeta(htmlTemplate, {
     title: 'المقال غير موجود | روابطي',
@@ -289,31 +303,28 @@ export function injectNotFoundArticleMetaTags(htmlTemplate, baseUrl, articleId =
   });
 }
 
-function formatDateYmd(iso) {
+function formatDateYmd(iso?: string): string {
   const ms = Date.parse(String(iso || ''));
   if (!Number.isFinite(ms)) return new Date().toISOString().slice(0, 10);
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-export function generateSitemapXml(publishedArticles, baseUrl) {
+export function generateSitemapXml(publishedArticles: ArticleRecord[], baseUrl: string): string {
+  const latestUpdate =
+    publishedArticles?.[0]?.updatedAt ||
+    publishedArticles?.[0]?.createdAt ||
+    new Date().toISOString();
+
   const entries = [
     {
       loc: `${baseUrl}/`,
-      lastmod: formatDateYmd(
-        publishedArticles?.[0]?.updatedAt ||
-          publishedArticles?.[0]?.createdAt ||
-          new Date().toISOString()
-      ),
+      lastmod: formatDateYmd(latestUpdate),
       changefreq: 'weekly',
       priority: '1.0',
     },
     {
       loc: `${baseUrl}/articles`,
-      lastmod: formatDateYmd(
-        publishedArticles?.[0]?.updatedAt ||
-          publishedArticles?.[0]?.createdAt ||
-          new Date().toISOString()
-      ),
+      lastmod: formatDateYmd(latestUpdate),
       changefreq: 'daily',
       priority: '0.9',
     },
@@ -347,7 +358,7 @@ ${urlsXml}
 `;
 }
 
-export function generateRobotsTxt(baseUrl) {
+export function generateRobotsTxt(baseUrl: string): string {
   return `User-agent: *
 Allow: /
 Disallow: /admin

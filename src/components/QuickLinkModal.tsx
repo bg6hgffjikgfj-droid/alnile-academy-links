@@ -350,7 +350,7 @@ export function QuickLinkModal({
                 required
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://your-site.netlify.app"
+                placeholder="https://your-app.workers.dev"
                 className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm font-mono text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-600 focus:border-violet-600"
               />
             </div>

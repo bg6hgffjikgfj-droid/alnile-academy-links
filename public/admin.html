@@ -27,7 +27,7 @@
 
         <div id="setup-notice" class="notice notice-warn hidden">
           لم يتم ضبط متغير البيئة <code dir="ltr">ADMIN_PASSWORD</code> بعد. يمكنك تعيين كلمة مرور
-          الإدارة لمرة واحدة الآن، أو ضبطها من إعدادات Netlify.
+          الإدارة لمرة واحدة الآن، أو ضبطها من إعدادات Cloudflare.
         </div>
 
         <form id="auth-form" autocomplete="off" novalidate>
@@ -77,7 +77,7 @@
             <div class="brand-mark brand-mark-sm" aria-hidden="true">ر</div>
             <div>
               <strong>إدارة روابطي</strong>
-              <span class="topbar-sub">تحديث فوري عبر Netlify Blobs</span>
+              <span class="topbar-sub">تحديث فوري عبر Cloudflare KV</span>
             </div>
           </div>
 
@@ -234,12 +234,12 @@
 
           <div class="field">
             <label for="app-url">الرابط (HTTPS فقط) *</label>
-            <input id="app-url" type="url" dir="ltr" required placeholder="https://your-app.netlify.app" />
+            <input id="app-url" type="url" dir="ltr" required placeholder="https://example.workers.dev" />
           </div>
 
           <div class="field">
             <label for="app-image">رابط الصورة (اختياري)</label>
-            <input id="app-image" type="text" dir="ltr" placeholder="https://your-site.netlify.app/icon.png" />
+            <input id="app-image" type="text" dir="ltr" placeholder="https://example.com/icon.png" />
           </div>
 
           <div class="form-row">

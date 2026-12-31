@@ -200,7 +200,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
       })
       .catch(() => {
         if (!active) return;
-        setAuthError('تعذر الاتصال بخادم المصادقة. تأكد من تشغيل Netlify Functions.');
+        setAuthError('تعذر الاتصال بخادم المصادقة.');
       })
       .finally(() => {
         if (active) setAuthLoading(false);
@@ -583,7 +583,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
           {requiresSetup && (
             <div className="mb-5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 leading-relaxed">
               لم يتم تعيين <code dir="ltr" className="font-mono font-semibold">ADMIN_PASSWORD</code> بعد.
-              يمكنك إعداد كلمة مرور الإدارة الآن لمرة واحدة، أو ضبطها عبر متغيرات البيئة في Netlify.
+              يمكنك إعداد كلمة مرور الإدارة الآن لمرة واحدة، أو ضبطها عبر متغيرات البيئة في Cloudflare.
             </div>
           )}
 
@@ -1039,7 +1039,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
                   required
                   value={form.url}
                   onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  placeholder="https://my-app.netlify.app"
+                  placeholder="https://my-app.workers.dev"
                   className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-600"
                 />
               </div>
@@ -1053,7 +1053,7 @@ export function AdminPanel({ onExit, onPublicDataChanged }: AdminPanelProps) {
                   dir="ltr"
                   value={form.imageUrl}
                   onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="https://your-site.netlify.app/cover.png"
+                  placeholder="https://your-site.workers.dev/cover.png"
                   className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-600"
                 />
               </div>
