@@ -10,9 +10,6 @@ directory = "./dist"
 binding = "ASSETS"
 run_worker_first = true
 
-# اربط مساحة Cloudflare KV باسم DATA من لوحة Cloudflare Workers:
-# Workers & Pages -> alnile-academy-links -> Settings -> Bindings -> Add -> KV Namespace -> Variable name: DATA
-# وإذا أردت تعريفها هنا للنشر عبر Wrangler CLI، أزل علامة # أدناه وضع معرّف المساحة:
-# [[kv_namespaces]]
-# binding = "DATA"
-# id = "YOUR_KV_NAMESPACE_ID"
+[[kv_namespaces]]
+binding = "DATA"
+id = "7e99b64c2d78438db674b28d996f2c6c"
